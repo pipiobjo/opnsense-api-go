@@ -235,6 +235,7 @@
             "minimum": {"type": "integer"}, "maximum": {"type": "integer"}, "pattern": {"type": "string"},
             "bytes": {"type": "boolean"}, "min_length": {"type": "integer", "minimum": 1}, "max_length": {"type": "integer", "minimum": 0},
             "per_element": {"type": "boolean"}, "forbidden": {"type": "string", "minLength": 1},
+            "unreviewed": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Za-z0-9_]+ [0-9a-f]{16}$"}},
             "format": {
               "type": "object",
               "required": ["kind"],

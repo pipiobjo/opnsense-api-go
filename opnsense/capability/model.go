@@ -251,6 +251,10 @@ type Limits struct {
 	PerElement bool         `json:"per_element,omitempty"`
 	Forbidden  string       `json:"forbidden,omitempty"`
 	Format     *ValueFormat `json:"format,omitempty"`
+	// Unreviewed: code forms of the field's classes nobody reviewed, whose
+	// checks the contract test's probes confirmed (informational; the
+	// data's ADR 0018)
+	Unreviewed []string `json:"unreviewed,omitempty"`
 }
 
 // ValueFormat is the form of value a field class accepts (formats.go checks
@@ -461,6 +465,7 @@ func (f *Field) Clone() *Field {
 			fm.Services = slices.Clone(fm.Services)
 			l.Format = &fm
 		}
+		l.Unreviewed = slices.Clone(l.Unreviewed)
 		c.Limits = &l // the pointers inside are never written through
 	}
 	if f.Constraints != nil {

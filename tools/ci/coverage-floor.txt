@@ -1,7 +1,9 @@
 # Coverage floors (tools/ci/coverage.sh): name, minimum percent of
 # statements, margin. Floor = lowest measurement minus the margin, rounded
-# down: unit 93.1% (2026-11-24) - 1; integration 69.7% (25.7.11, parallel
-# local run of 2026-11-27 with every exported method on the VM; 26.1.11
-# 70.1%, 26.7.10 70.4%) - 3. The integration floor is enforced only on a push to main.
+# down: unit 93.1% (2026-11-24) - 1; integration 59.7% (25.7.11, CI run
+# 46090502521 of 2026-11-28 with the field formats, whose rejection paths
+# only the replay of the firewall's verdicts reaches, in the unit profile;
+# 26.1.11 60.0%, 26.7.10 60.9%; before them 69.7%) - 3. The integration
+# floor is enforced only on a push to main.
 unit 92 1
-integration 66 3
+integration 56 3
