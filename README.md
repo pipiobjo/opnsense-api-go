@@ -196,6 +196,10 @@ to other entries), `CheckOffered(ctx, values)` runs `Check` and checks the
 values against one read of what the firewall offers, so a reference to an
 object that does not exist is an `*ErrInvalid` before anything is written.
 An entry the same plan creates is not offered before it exists.
+Some fields store their value in lower or upper case (`FieldInfo.Case`,
+from the model's `ChangeCase`): `Check` checks the value as stored, and a
+value written in another case reads back changed, so compare a read value
+with the written one in that case to tell a change from drift.
 
 `Info()` describes a resource in the firewall's version, as copies a
 consumer may keep: each field's type and kind, whether it is required,

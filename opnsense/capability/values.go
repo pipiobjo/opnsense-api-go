@@ -130,6 +130,26 @@ func (f *Field) Encode(v any) (string, error) {
 	return s, nil
 }
 
+// Stored returns s as the firewall stores it: in the case of
+// Limits.Case (PHP's strtolower and strtoupper change ASCII letters
+// only). A value read back equals Stored of the value written; compare
+// with it to tell a change from drift.
+func (f *Field) Stored(s string) string {
+	if f.Limits == nil || f.Limits.Case == "" {
+		return s
+	}
+	b := []byte(s)
+	for i, c := range b {
+		switch {
+		case f.Limits.Case == CaseLower && 'A' <= c && c <= 'Z':
+			b[i] = c + 'a' - 'A'
+		case f.Limits.Case == CaseUpper && 'a' <= c && c <= 'z':
+			b[i] = c - ('a' - 'A')
+		}
+	}
+	return string(b)
+}
+
 // checkValue: what the field's validators refuse that the type and the
 // options do not show: the empty value of a required field (unless an
 // empty write is ignored), and the limits of a non-empty value.
@@ -151,6 +171,7 @@ func (f *Field) checkValue(s string) error {
 	if l == nil {
 		return nil
 	}
+	s = f.Stored(s) // the firewall checks the stored value
 	if l.Minimum != nil || l.Maximum != nil {
 		n, err := strconv.ParseInt(s, 10, 64)
 		switch {

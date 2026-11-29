@@ -275,3 +275,27 @@ func TestCheckOffered(t *testing.T) {
 		}
 	}
 }
+
+// TestStoredCase: a field the firewall stores in lower case accepts an
+// upper-case value whose stored form passes the pattern, and Stored is
+// what reads back (ASCII letters only, as PHP's strtolower).
+func TestStoredCase(t *testing.T) {
+	f := &Field{Type: "TextField", Base: "TextField", ReadShape: "string",
+		Limits: &Limits{Pattern: "^[a-z0-9]+$", Case: CaseLower}}
+	if _, err := f.Encode("ABC1"); err != nil {
+		t.Errorf("ABC1: %v (stored abc1 passes)", err)
+	}
+	if _, err := f.Encode("AB-1"); err == nil {
+		t.Error("AB-1 passes, but ab-1 does not match")
+	}
+	if got := f.Stored("ÄBC"); got != "Äbc" {
+		t.Errorf("Stored: %q", got)
+	}
+	up := &Field{Limits: &Limits{Case: CaseUpper}}
+	if got := up.Stored("ab-1"); got != "AB-1" {
+		t.Errorf("Stored upper: %q", got)
+	}
+	if got := (&Field{}).Stored("Ab"); got != "Ab" {
+		t.Errorf("no case: %q", got)
+	}
+}

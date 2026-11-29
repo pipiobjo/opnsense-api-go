@@ -214,3 +214,15 @@ func TestWriteVerified(t *testing.T) {
 		t.Errorf("assumed version: Assumed %v, WriteVerified %v, Verified %+v", in.Assumed, in.WriteVerified(), in.Verified)
 	}
 }
+
+// TestFieldInfoCase: the case the firewall stores a value in reaches
+// FieldInfo, so a consumer compares read values in it.
+func TestFieldInfoCase(t *testing.T) {
+	f := &capability.Field{Type: "TextField", Base: "TextField", Limits: &capability.Limits{Case: capability.CaseLower}}
+	if fi := fieldInfo("size", f, nil); fi.Case != capability.CaseLower {
+		t.Errorf("Case = %q", fi.Case)
+	}
+	if fi := fieldInfo("size", &capability.Field{Type: "TextField"}, nil); fi.Case != "" {
+		t.Errorf("Case without limits = %q", fi.Case)
+	}
+}

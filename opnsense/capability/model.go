@@ -260,7 +260,18 @@ type Limits struct {
 	// checks the contract test's probes confirmed (informational; the
 	// data's ADR 0018)
 	Unreviewed []string `json:"unreviewed,omitempty"`
+	// Case: the firewall stores the value in this case (CaseLower or
+	// CaseUpper, ASCII letters only) and checks the stored value; a value
+	// written in another case reads back changed (the data's ADR 0020).
+	// Field.Stored gives the value as stored.
+	Case string `json:"case,omitempty"`
 }
+
+// Limits.Case values
+const (
+	CaseLower = "lower"
+	CaseUpper = "upper"
+)
 
 // ValueFormat is the form of value a field class accepts (formats.go checks
 // it; the data's docs/capabilities.md, section Formats, defines it).

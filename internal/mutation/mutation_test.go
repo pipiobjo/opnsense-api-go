@@ -31,6 +31,10 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"the pattern checks the value as written, not as stored (ChangeCase)", "opnsense/capability/values.go",
+		"	s = f.Stored(s) // the firewall checks the stored value\n",
+		"",
+		"./opnsense/capability/", "^TestStoredCase$"},
 	{"a key the firewall does not offer passes", "opnsense/capability/values.go",
 		`if !slices.Contains(offered, v) {`,
 		`if !slices.Contains(offered, v) && false {`,

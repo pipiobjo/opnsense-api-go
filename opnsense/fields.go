@@ -57,8 +57,13 @@ type FieldInfo struct {
 	// (interfaces, certificates, entries of the Relations lists), read
 	// with OfferedOptions; CheckOffered checks values against them.
 	OfferedOnly bool
-	Relations   []Relation // entry lists a relation field points to
-	Gaps        []string   // what the data could not derive about the field
+	// Case: "lower" or "upper" when the firewall stores the value in that
+	// case (ASCII letters); a value written otherwise reads back changed.
+	// Compare a read value with the written one in this case to tell a
+	// change from drift.
+	Case      string
+	Relations []Relation // entry lists a relation field points to
+	Gaps      []string   // what the data could not derive about the field
 }
 
 // Option is an option of a field: the value to send, and how the firewall
@@ -185,6 +190,9 @@ func fieldInfo(name string, f *capability.Field, runtime []string) FieldInfo {
 		Required: c.Required, RuntimeRequired: slices.Contains(runtime, name),
 		ServerSet: c.ServerSet, WriteOnly: c.WriteOnly, Secret: c.Secret(name), Volatile: c.Volatile, CustomWrite: c.CustomWrite(),
 		Default: c.Default, StaticOptions: c.StaticOptions(), OfferedOnly: c.OfferedOnly(), Gaps: c.Gaps}
+	if c.Limits != nil {
+		fi.Case = c.Limits.Case
+	}
 	if slices.Contains(c.Gaps, capability.GapInvalidDefault) {
 		fi.Default = nil
 	}
