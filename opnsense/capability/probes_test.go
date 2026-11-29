@@ -30,6 +30,8 @@ func probeSet(port *Field, rejected []string) *Set {
 				Limits: &Limits{Format: &ValueFormat{Kind: FormatNetwork, Netmask: "forbidden"}}}},
 			// options decided at run time: still one value, not a list
 			"general.iface": {{In: all, Type: "InterfaceField", Base: "BaseListField", ReadShape: "select"}},
+			// only the keys the firewall offers (data ADR 0019)
+			"general.cert": {{In: all, Type: "CertificateField", Base: "BaseListField", ReadShape: "select", Limits: &Limits{Offered: true}}},
 		},
 		Verified: map[string]*ResVerify{"h1": {Probe: StatusOK, Probes: map[string]*Verdicts{
 			"general.port":    {Accepted: []string{"", "1", "65535"}, Rejected: rejected},
@@ -38,6 +40,7 @@ func probeSet(port *Field, rejected []string) *Set {
 			"general.name":    {Accepted: []string{"abc"}, Rejected: []string{"abc1", "1abc"}},
 			"general.peer":    {Accepted: []string{"192.0.2.10"}, Rejected: []string{"192.0.2.0/24", "x"}},
 			"general.iface":   {Accepted: []string{"lan"}, Rejected: []string{"lan,wan"}},
+			"general.cert":    {Accepted: []string{"", "6a1f"}, Rejected: []string{"contract-test-not-an-option"}, Offered: []string{"6a1f"}},
 		}}},
 	}}}}}
 }
@@ -45,8 +48,15 @@ func probeSet(port *Field, rejected []string) *Set {
 func TestReplayProbes(t *testing.T) {
 	port := &Field{Type: "IntegerField", Base: "IntegerField", Limits: &Limits{Minimum: i64(1), Maximum: i64(65535)}}
 	r := probeSet(port, []string{"0", "65536", "contract-test"}).ReplayProbes()
-	if len(r.Disagree) > 0 || r.Checked != 23 || r.Skipped != 0 || r.Resources != 1 {
+	if len(r.Disagree) > 0 || r.Checked != 26 || r.Skipped != 0 || r.Resources != 1 {
 		t.Fatalf("%+v", r)
+	}
+	// replayed against the keys offered then: without them every key
+	// would pass the client's check
+	s := probeSet(&Field{Type: "IntegerField", Base: "IntegerField"}, nil)
+	s.Docs["opnsense"].Resources["x/settings"].Verified["h1"].Probes["general.cert"].Offered = []string{"6a1f", "contract-test-not-an-option"}
+	if r := s.ReplayProbes(); len(r.Disagree) != 1 || !strings.Contains(r.Disagree[0], "general.cert") {
+		t.Errorf("offered keys ignored: %+v", r)
 	}
 	// the data without the maximum: the check lets 65536 pass, the
 	// firewall refused it

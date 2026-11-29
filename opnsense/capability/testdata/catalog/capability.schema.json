@@ -235,6 +235,7 @@
             "minimum": {"type": "integer"}, "maximum": {"type": "integer"}, "pattern": {"type": "string"},
             "bytes": {"type": "boolean"}, "min_length": {"type": "integer", "minimum": 1}, "max_length": {"type": "integer", "minimum": 0},
             "per_element": {"type": "boolean"}, "forbidden": {"type": "string", "minLength": 1},
+            "offered": {"type": "boolean", "description": "the value (each element of a list) must be a key the firewall offers for the field when read"},
             "unreviewed": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Za-z0-9_]+ [0-9a-f]{16}$"}},
             "format": {
               "type": "object",
@@ -294,7 +295,7 @@
           "description": "per field (dotted path in write form): the values the firewall accepted and rejected when written alone to a valid object",
           "additionalProperties": {
             "type": "object",
-            "properties": {"accepted": {"$ref": "#/$defs/strings"}, "rejected": {"$ref": "#/$defs/strings"}},
+            "properties": {"accepted": {"$ref": "#/$defs/strings"}, "rejected": {"$ref": "#/$defs/strings"}, "offered": {"$ref": "#/$defs/strings"}},
             "additionalProperties": false
           }
         }

@@ -145,6 +145,10 @@ removed.
    reports the rest; `OfferedOptions` reads the options it offers at that
    moment (the selection map of the settings, or of a new entry's
    template), for a consumer that wants to pick or check a reference.
+   For fields the data marks `limits.offered` (the spec's ADR 0019),
+   `CheckOffered` does that check: one read, then each value against the
+   offered keys. It is a separate call, not part of `Add`/`Set`, because it
+   costs a request and the firewall checks the same on write.
 6. **Answer shapes.** Option maps with keys `0..n` arrive as JSON lists;
    a model without fields as `[]`; apply success as `"status": "ok"` or
    `"result": "ok"` (anything else is `ErrApply`); some deletes answer

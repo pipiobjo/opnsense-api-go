@@ -5,6 +5,7 @@ package capability
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -243,5 +244,34 @@ func TestWireSingleSelectEmptyAndZero(t *testing.T) {
 	multiple := &Field{Type: "OptionField", Base: "BaseListField", ReadShape: "select", Multiple: true}
 	if got, err := multiple.Wire(sel); err != nil || got != ",0" {
 		t.Errorf("multiple keeps what it reads: %q, %v", got, err)
+	}
+}
+
+// TestCheckOffered: a field that accepts only offered keys refuses a key
+// (an element of a list) the firewall does not offer, and says what it
+// offers; the empty value and other fields pass.
+func TestCheckOffered(t *testing.T) {
+	one := &Field{Type: "InterfaceField", Base: "BaseListField", ReadShape: "select", Limits: &Limits{Offered: true}}
+	many := &Field{Type: "InterfaceField", Base: "BaseListField", ReadShape: "select", Multiple: true,
+		List: &List{Separator: ","}, Limits: &Limits{Offered: true}}
+	offered := []string{"lan", "opt1"}
+	for _, c := range []struct {
+		f    *Field
+		v    string
+		keys []string
+		want string // "" passes
+	}{
+		{one, "lan", offered, ""},
+		{one, "", offered, ""},
+		{one, "wan", offered, "not offered by the firewall (it offers lan, opt1)"},
+		{one, "lan", nil, "it offers none"},
+		{many, "lan,opt1", offered, ""},
+		{many, "lan,wan", offered, "element 2 is not offered"},
+		{&Field{Type: "OptionField", Base: "BaseListField", ReadShape: "select"}, "wan", offered, ""},
+	} {
+		err := c.f.CheckOffered(c.v, c.keys)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s %q against %q: %v, want %q", c.f.Type, c.v, c.keys, err, c.want)
+		}
 	}
 }

@@ -240,6 +240,37 @@ func pattern(p string) (*regexp.Regexp, error) {
 	return re, nil
 }
 
+// OfferedOnly reports whether the field accepts only keys the firewall
+// offers (Limits.Offered): read them (the client's OfferedOptions) and
+// check with CheckOffered.
+func (f *Field) OfferedOnly() bool { return f.Limits != nil && f.Limits.Offered }
+
+// CheckOffered checks a wire value against the keys the firewall offers
+// for the field (each element of a list). Fields that are not OfferedOnly
+// and the empty value pass.
+func (f *Field) CheckOffered(s string, offered []string) error {
+	if !f.OfferedOnly() || s == "" {
+		return nil
+	}
+	vals := []string{s}
+	if f.Kind() == KindList {
+		vals = strings.Split(s, f.Separator())
+	}
+	for i, v := range vals {
+		if !slices.Contains(offered, v) {
+			what := "not offered by the firewall"
+			if len(vals) > 1 {
+				what = fmt.Sprintf("element %d is %s", i+1, what)
+			}
+			if len(offered) == 0 {
+				return fmt.Errorf("%s (it offers none: the referenced object does not exist)", what)
+			}
+			return fmt.Errorf("%s (it offers %s)", what, strings.Join(offered, ", "))
+		}
+	}
+	return nil
+}
+
 // checkOptions: values of a field with a complete static option list must
 // be among them (see StaticOptions). Others are left to the firewall.
 func (f *Field) checkOptions(s string) error {

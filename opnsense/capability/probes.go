@@ -11,7 +11,8 @@ import (
 
 // ProbeReplay is the outcome of running the published field probes
 // through the client's value check (Field.Encode, which Entries.Check and
-// Settings.Check use for every value).
+// Settings.Check use for every value, and for a field the firewall offers
+// values for, Field.CheckOffered against the keys it offered then).
 type ProbeReplay struct {
 	Checked   int      // probes whose verdict the check reached as well
 	Skipped   int      // probes on fields without a variant in the tested fragment
@@ -50,15 +51,22 @@ func (s *Set) ReplayProbes() ProbeReplay {
 						out.Skipped += n
 						continue
 					}
+					check := func(val string) error {
+						s, err := f.Encode(val)
+						if err == nil {
+							err = f.CheckOffered(s, vd.Offered)
+						}
+						return err
+					}
 					for _, val := range vd.Accepted {
-						if _, err := f.Encode(val); err != nil {
+						if err := check(val); err != nil {
 							out.Disagree = append(out.Disagree, fmt.Sprintf("%s %s %s=%q: the firewall accepted it, the check says: %v", pkg, id, name, val, err))
 						} else {
 							out.Checked++
 						}
 					}
 					for _, val := range vd.Rejected {
-						if _, err := f.Encode(val); err == nil {
+						if err := check(val); err == nil {
 							out.Disagree = append(out.Disagree, fmt.Sprintf("%s %s %s=%q: the firewall rejected it, the check lets it pass", pkg, id, name, val))
 						} else {
 							out.Checked++

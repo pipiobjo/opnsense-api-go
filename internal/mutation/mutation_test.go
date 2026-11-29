@@ -31,6 +31,18 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"a key the firewall does not offer passes", "opnsense/capability/values.go",
+		`if !slices.Contains(offered, v) {`,
+		`if !slices.Contains(offered, v) && false {`,
+		"./opnsense/capability/", "^TestCheckOffered$"},
+	{"published probes replayed without the keys offered then", "opnsense/capability/probes.go",
+		`err = f.CheckOffered(s, vd.Offered)`,
+		`err = f.CheckOffered(s, nil)`,
+		"./opnsense/capability/", "^TestReplayProbes$"},
+	{"CheckOffered does not read what the firewall offers", "opnsense/fields.go",
+		`return errors.Join(e.Check(v), e.b.checkOffered(ctx, v))`,
+		`return errors.Join(e.Check(v), nil)`,
+		"./opnsense/", "^TestCheckOffered$"},
 	{"rejected entry set not reported", "opnsense/resource.go",
 		`if err := b.result(resp, "saved", "set", id); err != nil {`,
 		`if err := b.result(resp, "saved", "set", id); err != nil && false {`,

@@ -4,6 +4,7 @@
 package opnsense
 
 import (
+	"context"
 	"errors"
 	"slices"
 
@@ -52,8 +53,12 @@ type FieldInfo struct {
 	// OfferedOptions reads what it offers now).
 	Options       []Option
 	StaticOptions bool
-	Relations     []Relation // entry lists a relation field points to
-	Gaps          []string   // what the data could not derive about the field
+	// OfferedOnly: the field accepts only keys the firewall offers now
+	// (interfaces, certificates, entries of the Relations lists), read
+	// with OfferedOptions; CheckOffered checks values against them.
+	OfferedOnly bool
+	Relations   []Relation // entry lists a relation field points to
+	Gaps        []string   // what the data could not derive about the field
 }
 
 // Option is an option of a field: the value to send, and how the firewall
@@ -179,7 +184,7 @@ func fieldInfo(name string, f *capability.Field, runtime []string) FieldInfo {
 	fi := FieldInfo{Name: name, Type: c.Type, Kind: c.Kind(), Multiple: c.Multiple,
 		Required: c.Required, RuntimeRequired: slices.Contains(runtime, name),
 		ServerSet: c.ServerSet, WriteOnly: c.WriteOnly, Secret: c.Secret(name), Volatile: c.Volatile, CustomWrite: c.CustomWrite(),
-		Default: c.Default, StaticOptions: c.StaticOptions(), Gaps: c.Gaps}
+		Default: c.Default, StaticOptions: c.StaticOptions(), OfferedOnly: c.OfferedOnly(), Gaps: c.Gaps}
 	if slices.Contains(c.Gaps, capability.GapInvalidDefault) {
 		fi.Default = nil
 	}
@@ -244,6 +249,22 @@ func (s *Settings) Check(v Values) error {
 		_, _, valErr = b.encode(v, op)
 	}
 	return errors.Join(valErr, b.writable())
+}
+
+// CheckOffered runs Check and, with one read of the template of a new
+// entry, checks the fields that accept only keys the firewall offers
+// (FieldInfo.OfferedOnly): a reference to an interface, certificate or
+// entry that does not exist on this firewall is an *ErrInvalid before
+// anything is written. Like Check, it also checks in read-only mode. A key that exists only after another write of the
+// same plan (an entry it creates) is not offered yet.
+func (e *Entries) CheckOffered(ctx context.Context, v Values) error {
+	return errors.Join(e.Check(v), e.b.checkOffered(ctx, v))
+}
+
+// CheckOffered runs Check and checks the fields that accept only keys the
+// firewall offers against what it offers now (see Entries.CheckOffered).
+func (s *Settings) CheckOffered(ctx context.Context, v Values) error {
+	return errors.Join(s.Check(v), s.b.checkOffered(ctx, v))
 }
 
 func cloneFields(m map[string]*capability.Field) map[string]*capability.Field {

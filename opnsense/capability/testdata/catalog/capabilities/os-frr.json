@@ -1454,6 +1454,9 @@
             "constraints": {
               "AllowDynamic": "Y",
               "filters": "(structured)"
+            },
+            "limits": {
+              "offered": true
             }
           }
         ],

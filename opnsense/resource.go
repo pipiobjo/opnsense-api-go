@@ -600,18 +600,36 @@ func (b *bound) offered(ctx context.Context, name string) ([]Option, error) {
 		return nil, &ErrFieldNotAvailable{Resource: b.id, Field: name, Package: b.pkg, Have: b.version,
 			AvailableIn: b.c.versions(b.pkg, b.fieldFragments(name))}
 	}
+	obj, err := b.template(ctx)
+	if err != nil {
+		return nil, err
+	}
+	opts, err := b.offeredIn(obj, name)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Option, len(opts))
+	for i, o := range opts {
+		out[i] = Option{Value: o.Value, Label: o.Label}
+	}
+	return out, nil
+}
+
+// template reads the settings, or the template of a new entry (the get
+// without an id, "uuid?"; some lists have none).
+func (b *bound) template(ctx context.Context) (map[string]any, error) {
 	if b.res.Kind == "entries" {
-		// the template is the get without an id ("uuid?"); some lists have none
 		if op, err := b.op("get"); err != nil {
 			return nil, err
 		} else if !slices.Contains(op.Params, "uuid?") {
 			return nil, fmt.Errorf("opnsense: %s: the firewall offers no template of a new entry", b.id)
 		}
 	}
-	obj, err := b.getObject(ctx, "") // the settings, or the template of a new entry
-	if err != nil {
-		return nil, err
-	}
+	return b.getObject(ctx, "")
+}
+
+// offeredIn: the options of field name in a template.
+func (b *bound) offeredIn(obj map[string]any, name string) ([]capability.Option, error) {
 	raw, ok := lookup(obj, name)
 	if !ok {
 		return nil, fmt.Errorf("opnsense: %s: field %q missing in the answer", b.id, name)
@@ -620,11 +638,52 @@ func (b *bound) offered(ctx context.Context, name string) ([]Option, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opnsense: %s: field %q: %w", b.id, name, err)
 	}
-	out := make([]Option, len(opts))
-	for i, o := range opts {
-		out[i] = Option{Value: o.Value, Label: o.Label}
+	return opts, nil
+}
+
+// checkOffered checks the values of fields that accept only keys the
+// firewall offers (FieldInfo.OfferedOnly) against one read of the template.
+// Values that do not encode are left to Check.
+func (b *bound) checkOffered(ctx context.Context, v Values) error {
+	var names []string
+	for name := range v {
+		if f := b.res.FieldFor(name, b.frag); f != nil && f.OfferedOnly() {
+			names = append(names, name)
+		}
 	}
-	return out, nil
+	if len(names) == 0 {
+		return nil
+	}
+	slices.Sort(names)
+	obj, err := b.template(ctx)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	for _, name := range names {
+		f := b.res.FieldFor(name, b.frag)
+		s, err := f.Encode(v[name])
+		if err != nil || s == "" {
+			continue
+		}
+		opts, err := b.offeredIn(obj, name)
+		if err != nil {
+			return err
+		}
+		keys := make([]string, 0, len(opts))
+		for _, o := range opts {
+			if o.Value != "" {
+				keys = append(keys, o.Value)
+			}
+		}
+		if err := f.CheckOffered(s, keys); err != nil {
+			problems[name] = err.Error()
+		}
+	}
+	if len(problems) > 0 {
+		return &ErrInvalid{Resource: b.id, Problems: problems}
+	}
+	return nil
 }
 
 // getObject reads the object (entry with id, or the settings with id "")

@@ -251,6 +251,11 @@ type Limits struct {
 	PerElement bool         `json:"per_element,omitempty"`
 	Forbidden  string       `json:"forbidden,omitempty"`
 	Format     *ValueFormat `json:"format,omitempty"`
+	// Offered: the value (each element of a list) must be a key the
+	// firewall offers for the field when read (interfaces, certificates,
+	// entries of other lists; the data's ADR 0019). Field.CheckOffered
+	// checks it against keys read from the firewall.
+	Offered bool `json:"offered,omitempty"`
 	// Unreviewed: code forms of the field's classes nobody reviewed, whose
 	// checks the contract test's probes confirmed (informational; the
 	// data's ADR 0018)
@@ -342,6 +347,9 @@ type ResVerify struct {
 type Verdicts struct {
 	Accepted []string `json:"accepted,omitempty"`
 	Rejected []string `json:"rejected,omitempty"`
+	// Offered: for a field with Limits.Offered, the keys the firewall
+	// offered when the probes ran; the verdicts hold against those
+	Offered []string `json:"offered,omitempty"`
 }
 
 // Status is a result of the contract test (ResVerify.Read and Write); the

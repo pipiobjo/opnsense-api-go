@@ -190,7 +190,12 @@ and anything that refers to other objects. The firewall's own validation
 answers these as `*ErrValidation`. What the firewall offers for such a
 field right now (its certificates, interfaces, aliases, other entries) is
 read with `OfferedOptions(ctx, field)` on `Entries` (from the template of
-a new entry) or `Settings`.
+a new entry) or `Settings`. Where the data says that a field accepts only
+those keys (`FieldInfo.OfferedOnly`: interfaces, certificates, references
+to other entries), `CheckOffered(ctx, values)` runs `Check` and checks the
+values against one read of what the firewall offers, so a reference to an
+object that does not exist is an `*ErrInvalid` before anything is written.
+An entry the same plan creates is not offered before it exists.
 
 `Info()` describes a resource in the firewall's version, as copies a
 consumer may keep: each field's type and kind, whether it is required,

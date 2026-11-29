@@ -396,6 +396,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 					staticOptionsOffered(t, s.Info(), func(name string) ([]opnsense.Option, error) {
 						return s.OfferedOptions(ctx, name)
 					})
+					notOfferedRefused(t, s.Info(), nil, func(v opnsense.Values) error { return s.CheckOffered(ctx, v) })
 					if !writable {
 						return
 					}
@@ -537,6 +538,9 @@ func TestEveryVerifiedResource(t *testing.T) {
 					}
 					if err := e.Check(vals); err != nil {
 						t.Errorf("Check refused values the firewall accepted: %v", err)
+					}
+					if slices.Contains(r.APIFor(res.Fragment).Operations["get"].Params, "uuid?") {
+						notOfferedRefused(t, e.Info(), vals, func(v opnsense.Values) error { return e.CheckOffered(ctx, v) })
 					}
 					honest(t, e.Info(), v)
 					if got, err := e.Get(ctx, uid); err != nil {
@@ -851,6 +855,27 @@ func staticOptionsOffered(t *testing.T, in opnsense.Info, offer func(name string
 		slices.Sort(have)
 		if !slices.Equal(want, have) {
 			t.Errorf("%s: the data's complete option list %v, the firewall offers %v", name, want, have)
+		}
+	}
+}
+
+// notOfferedRefused: CheckOffered (spec ADR 0019) lets values the
+// firewall accepted pass (accepted, nil for settings), and refuses, for
+// every field that accepts only offered keys, a key the firewall does not
+// offer, as *ErrInvalid naming that field.
+func notOfferedRefused(t *testing.T, in opnsense.Info, accepted opnsense.Values, check func(opnsense.Values) error) {
+	t.Helper()
+	var inv *opnsense.ErrInvalid
+	if err := check(accepted); errors.As(err, &inv) {
+		t.Errorf("CheckOffered refused values the firewall accepted: %v", err)
+	}
+	for name, f := range in.Fields {
+		if !f.OfferedOnly || f.ServerSet {
+			continue
+		}
+		err := check(opnsense.Values{name: "contract-test-not-offered"})
+		if !errors.As(err, &inv) || inv.Problems[name] == "" {
+			t.Errorf("%s: a key the firewall does not offer passed CheckOffered: %v", name, err)
 		}
 	}
 }

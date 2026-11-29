@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -39,5 +40,39 @@ func TestOfferedOptions(t *testing.T) {
 	var na *ErrFieldNotAvailable
 	if _, err := n.OfferedOptions(ctx, "nosuchfield"); !errors.As(err, &na) {
 		t.Errorf("unknown field: %v, want ErrFieldNotAvailable", err)
+	}
+}
+
+// Claim (ADR 0019 of the data): a field that accepts only the keys the
+// firewall offers (an OSPF interface's interface) is checked against one
+// read of what it offers: an interface that exists passes, one that does
+// not is an *ErrInvalid naming the field, before anything is written;
+// other fields' errors still come from Check.
+func TestCheckOffered(t *testing.T) {
+	ctx := context.Background()
+	f := newFake(t)
+	f.raw = map[string]string{"GET /api/quagga/ospfsettings/getInterface": `{"interface":{"enabled":"1",` +
+		`"interfacename":{"":{"value":"none","selected":1},"lan":{"value":"LAN","selected":0},"opt1":{"value":"DMZ","selected":0}}}}`}
+	c := mustConnect(t, f)
+	e, _ := c.Entries("quagga/ospfsettings#interfaces.interface")
+	if fs := e.Info().Fields; !fs["interfacename"].OfferedOnly || fs["enabled"].OfferedOnly {
+		t.Fatal("OfferedOnly: want it for interfacename only")
+	}
+	if err := e.CheckOffered(ctx, Values{"interfacename": "opt1", "enabled": true}); err != nil {
+		t.Errorf("an offered interface: %v", err)
+	}
+	var inv *ErrInvalid
+	err := e.CheckOffered(ctx, Values{"interfacename": "wan"})
+	if !errors.As(err, &inv) || !strings.Contains(inv.Problems["interfacename"], "not offered by the firewall (it offers lan, opt1)") {
+		t.Errorf("an interface the firewall lacks: %v", err)
+	}
+	err = e.CheckOffered(ctx, Values{"enabled": "yes", "interfacename": "wan"})
+	if !errors.As(err, &inv) || inv.Problems["enabled"] == "" {
+		t.Errorf("Check's errors kept: %v", err)
+	}
+	for _, call := range f.calls {
+		if !strings.HasPrefix(call, "GET ") {
+			t.Errorf("CheckOffered wrote: %s", call)
+		}
 	}
 }
