@@ -115,7 +115,7 @@ compared at all and are refused).
 Detection resolves each installed package to the data that describes it:
 exact when the pipeline has seen the combination; otherwise, by default,
 the nearest older data of the same series. Another hotfix revision of a
-known release, or a known plugin version seen on other cores, is a note in
+known release (`26.7.9_1`, or `26.7.10p1` for 26.7.10), or a known plugin version seen on other cores, is a note in
 `Instance().Notes` (usual, nothing to do). A release or plugin version the
 data has never seen is a warning in `Instance().Warnings`; the data of the
 nearest older known version is used, never newer data (a version older

@@ -6,6 +6,7 @@ package capability
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -311,12 +312,15 @@ func SeriesOf(v string) string {
 	return parts[0] + "." + parts[1]
 }
 
-// ReleaseOf strips the hotfix revision: 26.7.9_1 -> 26.7.9.
+// hotfixRe: what a hotfix appends to a release in the core version: a
+// patch ("26.7.10p1") and a package revision ("26.7.9_1").
+var hotfixRe = regexp.MustCompile(`(p\d+)?(_\d+)?$`)
+
+// ReleaseOf strips the hotfix: 26.7.9_1 -> 26.7.9, 26.7.10p1 -> 26.7.10.
+// The same rule is pkgrepo.ReleaseOf in opnsense-api-spec; change both
+// together.
 func ReleaseOf(v string) string {
-	if i := strings.IndexByte(v, '_'); i >= 0 {
-		return v[:i]
-	}
-	return v
+	return hotfixRe.ReplaceAllString(v, "")
 }
 
 // CompareVersions compares package versions such as 26.7.9_1, 1.0_6 or

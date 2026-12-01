@@ -31,6 +31,10 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"a patch hotfix (26.7.10p1) is not the same release", "opnsense/capability/resolve.go",
+		"regexp.MustCompile(`(p\\d+)?(_\\d+)?$`)",
+		"regexp.MustCompile(`(_\\d+)?$`)",
+		"./opnsense/capability/", "^TestResolveReal$"},
 	{"the pattern checks the value as written, not as stored (ChangeCase)", "opnsense/capability/values.go",
 		"	s = f.Stored(s) // the firewall checks the stored value\n",
 		"",

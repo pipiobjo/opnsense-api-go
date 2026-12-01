@@ -76,6 +76,8 @@ func TestResolveReal(t *testing.T) {
 		{"exact", "26.7.9_3", "2.1", "26.7.9_3", MatchExact, MatchExact, "2.1", exact, "", ""},
 		// usual after an update: a note, not a warning
 		{"other hotfix revision of a known release", "26.7.9", "2.1", "26.7.9_3", MatchNearest, MatchExact, "2.1", exact, "", "same release, other hotfix revision"},
+		// OPNsense's patch hotfix (26.7.10p1, 2026-12-01) is the same release
+		{"patch hotfix of a known release", "26.7.9p1", "2.1", "26.7.9_3", MatchNearest, MatchExact, "2.1", exact, "", "same release, other hotfix revision"},
 		{"newer release of a known series", "26.7.99", "2.1", newest, MatchAssumed, MatchExact, "2.1", fragFor(t, s, newest, "os-frr", "2.1"), "assuming " + newest, ""},
 		// seen only on other cores (same API everywhere): a note, not "exact"
 		{"same plugin version, other framework, same fragment", "26.7.9_3", "1.55", "26.7.9_3", MatchExact, MatchNearest, "1.55", "", "", "its API was the same on every core"},
@@ -242,7 +244,7 @@ func TestCompareVersions(t *testing.T) {
 			t.Errorf("CompareVersions(%s, %s) must be 0 both ways", eq[0], eq[1])
 		}
 	}
-	if SeriesOf("26.7.9_3") != "26.7" || ReleaseOf("26.7.9_3") != "26.7.9" || SeriesOf("26.1") != "26.1" {
+	if SeriesOf("26.7.9_3") != "26.7" || ReleaseOf("26.7.9_3") != "26.7.9" || ReleaseOf("26.7.10p1") != "26.7.10" || ReleaseOf("26.7.10p1_2") != "26.7.10" || SeriesOf("26.7.10p1") != "26.7" || SeriesOf("26.1") != "26.1" {
 		t.Error("SeriesOf/ReleaseOf")
 	}
 }
