@@ -325,6 +325,18 @@ every plugin, on the newest release of each supported series, on every
 push and whenever opnsense-api-spec publishes new data. Coverage is
 reported in CI with floors (`tools/ci/coverage-floor.txt`).
 
+Consumers can test without a VM: `opnsense/opnsensetest` starts a fake
+firewall that serves every resource the capability data has for a chosen
+core and plugin set, with OPNsense's generic answer shapes and refusals
+(not the field types' own validation or custom save code; that needs a
+VM):
+
+```go
+fw := opnsensetest.New(t, opnsensetest.Config{Data: data, Core: "26.7.10"})
+c, _ := opnsense.New(ctx, opnsense.Config{URL: fw.URL(), Key: opnsensetest.Key,
+	Secret: opnsensetest.Secret, TLS: opnsense.TLS{PinSHA256: fw.Pin()}, Capabilities: data})
+```
+
 [docs/testing.md](docs/testing.md) says what has to be true for the client
 to work, which test shows each part, how we know the tests can fail, the
 measured results, and what is not tested. Requirements:
@@ -355,6 +367,7 @@ v1 are pre-releases: the API may still change.
 ```
 opnsense/              Client, Config, Entries, Settings, errors (public API)
 opnsense/capability/   capability data model, resolver, value checks (usable on its own)
+opnsense/opnsensetest/ fake firewall for consumers' tests, built from the data
 internal/transport/    HTTP, TLS, error mapping
 test/integration/      tests against the throwaway VM
 tools/parallel.sh      local integration run on several throwaway VMs at once

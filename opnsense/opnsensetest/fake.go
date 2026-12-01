@@ -1,0 +1,576 @@
+// SPDX-FileCopyrightText: 2026 opnsense-api-go contributors
+// SPDX-License-Identifier: BSD-2-Clause
+
+// Package opnsensetest is a fake OPNsense firewall for tests of consumers
+// of this client (a provider, an MCP server): an HTTPS server that serves
+// every settings model and entry list the capability data has for one
+// core version and set of plugins, as OPNsense's generic MVC controllers
+// do. It needs no VM and no network.
+//
+// What it does like OPNsense (recorded on test VMs, see
+// docs/testing.md): values are strings on the wire; option and relation
+// fields read as selection maps listing every offered key; unknown keys
+// in a write are ignored; an unknown UUID reads as []; set with an unknown
+// UUID creates the entry; write-only fields read as ""; fields the
+// firewall sets itself keep their value whatever is sent; a value that is
+// not an option, a bad boolean, or a missing required field (from the
+// contract test, RuntimeRequired) is refused with "validations".
+//
+// What it does not do: the field types' own validation (formats,
+// ranges), custom save code, model constraints across fields. Tests that
+// depend on those belong on a test VM. Hooks simulate single behaviours
+// (a normalised value, a dropped value).
+package opnsensetest
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/pipiobjo/opnsense-api-go/opnsense/capability"
+)
+
+// Credentials the fake accepts.
+const (
+	Key    = "fake-key"
+	Secret = "fake-secret"
+)
+
+// Config describes the firewall to fake.
+type Config struct {
+	Data    *capability.Set
+	Core    string            // core version it reports, e.g. "26.7.10"; default: the newest release in the data
+	Plugins map[string]string // installed plugins and versions
+	// Interfaces offered by interface fields; default lan, wan, opt1.
+	Interfaces []string
+	// Normalize, if set, is applied to every value written: what the
+	// firewall stores instead (simulates a field type that converts
+	// values, e.g. lower-casing a MAC address). Return s to keep it.
+	Normalize func(resource, field, s string) string
+	// Drop, if set and true for a field, makes writes of it answer
+	// "saved" without storing it.
+	Drop func(resource, field string) bool
+}
+
+// Firewall is a running fake.
+type Firewall struct {
+	t      testing.TB
+	srv    *httptest.Server
+	cfg    Config
+	mu     sync.Mutex
+	routes []route
+	res    map[string]*store // resource id -> data
+	next   int
+	calls  []string
+	apply  map[string]int
+}
+
+// store holds one resource's data: values as wire strings by field path.
+type store struct {
+	id       string
+	res      *capability.Resource
+	api      *capability.API
+	fields   map[string]*capability.Field
+	required map[string]bool // RuntimeRequired from the contract test
+	settings map[string]string
+	entries  map[string]map[string]string
+	order    []string // entry ids in creation order
+}
+
+type route struct {
+	method, path string
+	prefix       bool // path + "/" + params
+	st           *store
+	op           string
+}
+
+// New starts a fake with the resources of the given versions and stops it
+// when the test ends.
+func New(t testing.TB, cfg Config) *Firewall {
+	t.Helper()
+	if cfg.Data == nil {
+		t.Fatal("opnsensetest: Config.Data is required")
+	}
+	if cfg.Core == "" {
+		cfg.Core = newestRelease(cfg.Data)
+	}
+	if cfg.Interfaces == nil {
+		cfg.Interfaces = []string{"lan", "wan", "opt1"}
+	}
+	rs, err := cfg.Data.Resolve(cfg.Core, cfg.Plugins, capability.AssumeNewestInSeries)
+	if err != nil {
+		t.Fatalf("opnsensetest: %v", err)
+	}
+	f := &Firewall{t: t, cfg: cfg, res: map[string]*store{}, apply: map[string]int{}}
+	for pkg, r := range rs.Packages {
+		doc := cfg.Data.Docs[pkg]
+		if doc == nil || r.Fragment == "" {
+			continue
+		}
+		for id, res := range doc.Resources {
+			if !res.Available(r.Fragment) {
+				continue
+			}
+			api := res.APIFor(r.Fragment)
+			if api == nil {
+				continue
+			}
+			st := &store{id: id, res: res, api: api, fields: res.FieldsFor(r.Fragment), required: map[string]bool{}, entries: map[string]map[string]string{}}
+			// required as the contract test found it for this fragment
+			v := res.Verified[r.Fragment]
+			if v != nil && v.SameDefinitionAs != "" {
+				v = res.Verified[v.SameDefinitionAs]
+			}
+			if v != nil {
+				for _, name := range v.RuntimeRequired {
+					st.required[name] = true
+				}
+			}
+			if res.Kind == "settings" {
+				st.settings = st.blank()
+			}
+			f.res[id] = st
+			for name, op := range api.Operations {
+				for _, m := range op.Methods {
+					f.routes = append(f.routes, route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name})
+				}
+			}
+		}
+	}
+	// longest paths first, exact before prefix: /getSubnet must not catch /getSubnetX
+	sort.SliceStable(f.routes, func(i, j int) bool { return len(f.routes[i].path) > len(f.routes[j].path) })
+	f.srv = httptest.NewUnstartedServer(http.HandlerFunc(f.serve))
+	f.srv.EnableHTTP2 = true
+	f.srv.StartTLS()
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func newestRelease(d *capability.Set) string {
+	var rels []string
+	for _, r := range d.Catalog.Releases {
+		rels = append(rels, r.Release)
+	}
+	slices.SortFunc(rels, capability.CompareVersions)
+	if len(rels) == 0 {
+		return ""
+	}
+	return rels[len(rels)-1]
+}
+
+// URL is the base URL of the fake (https://127.0.0.1:port).
+func (f *Firewall) URL() string { return f.srv.URL }
+
+// Pin is the SHA-256 of the fake's self-signed certificate, for TLS.PinSHA256.
+func (f *Firewall) Pin() string {
+	sum := sha256.Sum256(f.srv.Certificate().Raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// Core is the version the fake reports.
+func (f *Firewall) Core() string { return f.cfg.Core }
+
+// Calls lists "METHOD path" of every request so far.
+func (f *Firewall) Calls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.calls)
+}
+
+// Applied counts the calls of an apply endpoint.
+func (f *Firewall) Applied(path string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.apply[path]
+}
+
+// Entries returns the stored entries of a list (id -> field -> wire value).
+func (f *Firewall) Entries(resource string) map[string]map[string]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	st := f.res[resource]
+	if st == nil {
+		return nil
+	}
+	out := map[string]map[string]string{}
+	for id, e := range st.entries {
+		out[id] = maps(e)
+	}
+	return out
+}
+
+// Settings returns the stored values of a settings model.
+func (f *Firewall) Settings(resource string) map[string]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if st := f.res[resource]; st != nil {
+		return maps(st.settings)
+	}
+	return nil
+}
+
+// Change sets a stored value as someone else would (a change made outside
+// the client); id is "" for settings.
+func (f *Firewall) Change(resource, id, field, value string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	st := f.res[resource]
+	if st == nil {
+		f.t.Fatalf("opnsensetest: no resource %s", resource)
+	}
+	if id == "" {
+		st.settings[field] = value
+		return
+	}
+	if st.entries[id] == nil {
+		f.t.Fatalf("opnsensetest: %s has no entry %s", resource, id)
+	}
+	st.entries[id][field] = value
+}
+
+// Remove deletes an entry as someone else would.
+func (f *Firewall) Remove(resource, id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if st := f.res[resource]; st != nil {
+		delete(st.entries, id)
+		st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == id })
+	}
+}
+
+func maps(m map[string]string) map[string]string {
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+// blank is a new object: every field at its default.
+func (st *store) blank() map[string]string {
+	out := map[string]string{}
+	for name, fl := range st.fields {
+		out[name] = ""
+		if fl.Default != nil {
+			out[name] = *fl.Default
+		}
+	}
+	return out
+}
+
+func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, r.Method+" "+r.URL.Path)
+	if k, s, ok := r.BasicAuth(); !ok || k != Key || s != Secret {
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"status":401,"message":"Authentication Failed"}`)
+		return
+	}
+	if r.Method == http.MethodGet && r.Header.Get("Content-Type") != "" {
+		w.WriteHeader(http.StatusBadRequest) // as OPNsense's web server
+		return
+	}
+	var body map[string]any
+	if r.Method == http.MethodPost && r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+	}
+	reply := func(v any) { _ = json.NewEncoder(w).Encode(v) }
+	p := r.URL.Path
+	switch p {
+	case "/api/core/firmware/status":
+		reply(map[string]any{"product": map[string]any{"product_version": f.cfg.Core}})
+		return
+	case "/api/core/firmware/info":
+		pkgs := []map[string]string{{"name": "opnsense", "version": f.cfg.Core, "installed": "1"}}
+		plugins := []map[string]string{}
+		for n, v := range f.cfg.Plugins {
+			plugins = append(plugins, map[string]string{"name": n, "version": v, "installed": "1"})
+		}
+		reply(map[string]any{"product_version": f.cfg.Core, "product_id": "opnsense", "package": pkgs, "plugin": plugins})
+		return
+	}
+	for _, rt := range f.routes {
+		if rt.method != r.Method {
+			continue
+		}
+		var arg string
+		switch {
+		case p == rt.path:
+		case rt.prefix && strings.HasPrefix(p, rt.path+"/"):
+			arg = strings.TrimPrefix(p, rt.path+"/")
+		default:
+			continue
+		}
+		reply(f.handle(rt, arg, body))
+		return
+	}
+	for _, st := range f.res {
+		if st.api.Apply == p && r.Method == http.MethodPost {
+			f.apply[p]++
+			reply(map[string]any{"status": "ok"})
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNotFound)
+	fmt.Fprint(w, `{"errorMessage":"Endpoint not found"}`)
+}
+
+func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
+	st := rt.st
+	op := st.api.Operations[rt.op]
+	wrapper := op.Wrapper
+	if wrapper == "" {
+		wrapper = st.api.Wrapper
+	}
+	wrap := func(obj map[string]any) any {
+		out := map[string]any{wrapper: obj}
+		if op.Outer != "" {
+			return map[string]any{op.Outer: out}
+		}
+		return out
+	}
+	switch rt.op {
+	case "get":
+		if st.settings != nil {
+			return wrap(f.render(st, st.settings))
+		}
+		if arg == "" {
+			return wrap(f.render(st, st.blank()))
+		}
+		e := st.entries[arg]
+		if e == nil {
+			return []any{}
+		}
+		return wrap(f.render(st, e))
+	case "search":
+		rows := []map[string]any{}
+		for _, id := range st.order {
+			row := map[string]any{"uuid": id}
+			for k, v := range st.entries[id] {
+				if !st.fields[k].WriteOnly {
+					row[k] = v
+				}
+			}
+			rows = append(rows, row)
+		}
+		return map[string]any{"rows": rows, "rowCount": len(rows), "total": len(rows), "current": 1}
+	case "set", "add":
+		in, _ := body[wrapper].(map[string]any)
+		vals := map[string]string{}
+		flatten("", in, vals)
+		var target map[string]string
+		creating := rt.op == "add"
+		switch {
+		case st.settings != nil:
+			target = maps(st.settings)
+		case creating:
+			target = st.blank()
+		case st.entries[arg] == nil:
+			// OPNsense creates the entry under the unknown UUID
+			target = st.blank()
+			creating = true
+		default:
+			target = maps(st.entries[arg])
+		}
+		for k, v := range vals {
+			fl := st.fields[k]
+			if fl == nil || fl.ServerSet || fl.Volatile {
+				continue // unknown keys and server-set fields: ignored
+			}
+			if f.cfg.Drop != nil && f.cfg.Drop(st.id, k) {
+				continue
+			}
+			if f.cfg.Normalize != nil {
+				v = f.cfg.Normalize(st.id, k, v)
+			}
+			target[k] = v
+		}
+		if bad := f.validate(st, target, creating, wrapper); len(bad) > 0 {
+			return map[string]any{"result": "failed", "validations": bad}
+		}
+		switch {
+		case st.settings != nil:
+			st.settings = target
+			return map[string]any{"result": "saved"}
+		case rt.op == "add":
+			f.next++
+			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", f.next)
+			st.entries[id] = target
+			st.order = append(st.order, id)
+			return map[string]any{"result": "saved", "uuid": id}
+		default:
+			if st.entries[arg] == nil {
+				st.order = append(st.order, arg)
+			}
+			st.entries[arg] = target
+			return map[string]any{"result": "saved"}
+		}
+	case "del":
+		if st.entries[arg] == nil {
+			return map[string]any{"result": "not found"}
+		}
+		delete(st.entries, arg)
+		st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == arg })
+		return map[string]any{"result": "deleted"}
+	case "toggle":
+		id, enabled, _ := strings.Cut(arg, "/")
+		e := st.entries[id]
+		if e == nil {
+			return map[string]any{"result": "not found"}
+		}
+		switch {
+		case enabled != "":
+			e["enabled"] = enabled
+		case e["enabled"] == "1":
+			e["enabled"] = "0"
+		default:
+			e["enabled"] = "1"
+		}
+		return map[string]any{"result": map[bool]string{true: "Enabled", false: "Disabled"}[e["enabled"] == "1"], "changed": true}
+	}
+	return map[string]any{"result": "failed", "message": "operation " + rt.op + " not faked"}
+}
+
+// validate checks what OPNsense checks generically: booleans, static
+// options, offered values, and on create the fields the contract test
+// found required. Messages are keyed "<wrapper>.<field>" as OPNsense does.
+func (f *Firewall) validate(st *store, v map[string]string, creating bool, wrapper string) map[string]string {
+	bad := map[string]string{}
+	for name, fl := range st.fields {
+		s := v[name]
+		key := wrapper + "." + name
+		switch {
+		case s == "" && creating && st.required[name]:
+			bad[key] = "A value is required."
+		case s == "":
+		case fl.Type == "BooleanField" && s != "0" && s != "1":
+			bad[key] = "Value should be a boolean (0,1)."
+		case fl.ReadShape == "select":
+			offered := f.offered(fl)
+			if offered == nil {
+				continue // nothing known to check against
+			}
+			for _, k := range split(s, fl.Separator()) {
+				if !slices.Contains(offered, k) {
+					bad[key] = fmt.Sprintf("Option %s not in list.", k)
+				}
+			}
+		}
+	}
+	return bad
+}
+
+// offered lists the keys a select field offers now: its static options,
+// the entries of the lists it relates to, or the interfaces; nil if the
+// fake does not know.
+func (f *Firewall) offered(fl *capability.Field) []string {
+	if len(fl.Options) > 0 {
+		out := make([]string, 0, len(fl.Options))
+		for _, o := range fl.Options {
+			out = append(out, o.Value)
+		}
+		return out
+	}
+	if len(fl.Relations) > 0 {
+		out := []string{}
+		for _, rel := range fl.Relations {
+			for _, st := range f.res {
+				// PHP class names are case-insensitive: the relation may name
+				// OPNsense.quagga.ospf for the model OPNsense\Quagga\OSPF
+				if strings.EqualFold(strings.ReplaceAll(st.api.Model, `\`, "."), rel.Source) && st.api.ModelPath == rel.Items {
+					out = append(out, st.order...)
+				}
+			}
+		}
+		return out
+	}
+	if strings.Contains(fl.Type, "Interface") {
+		return f.cfg.Interfaces
+	}
+	return nil
+}
+
+// render turns stored values into a get answer: nested objects, select
+// fields as maps of every offered key with "selected".
+func (f *Firewall) render(st *store, v map[string]string) map[string]any {
+	out := map[string]any{}
+	for name, fl := range st.fields {
+		s := v[name]
+		if fl.WriteOnly || fl.Volatile {
+			s = ""
+		}
+		var val any = s
+		if fl.ReadShape == "select" {
+			sel := map[string]bool{}
+			for _, k := range split(s, fl.Separator()) {
+				sel[k] = true
+			}
+			keys := f.offered(fl)
+			for k := range sel {
+				if !slices.Contains(keys, k) {
+					keys = append(keys, k)
+				}
+			}
+			m := map[string]any{}
+			for _, k := range keys {
+				m[k] = map[string]any{"value": k, "selected": map[bool]int{true: 1, false: 0}[sel[k]]}
+			}
+			val = m
+		}
+		setPath(out, name, val)
+	}
+	return out
+}
+
+func split(s, sep string) []string {
+	if s == "" {
+		return nil
+	}
+	if sep == "" {
+		return []string{s}
+	}
+	return strings.Split(s, sep)
+}
+
+func setPath(m map[string]any, path string, v any) {
+	parts := strings.Split(path, ".")
+	for _, p := range parts[:len(parts)-1] {
+		child, ok := m[p].(map[string]any)
+		if !ok {
+			child = map[string]any{}
+			m[p] = child
+		}
+		m = child
+	}
+	m[parts[len(parts)-1]] = v
+}
+
+// flatten turns a nested request body into dotted field paths.
+func flatten(prefix string, in map[string]any, out map[string]string) {
+	for k, v := range in {
+		p := k
+		if prefix != "" {
+			p = prefix + "." + k
+		}
+		switch x := v.(type) {
+		case map[string]any:
+			flatten(p, x, out)
+		case nil:
+			out[p] = ""
+		default:
+			out[p] = fmt.Sprint(x)
+		}
+	}
+}

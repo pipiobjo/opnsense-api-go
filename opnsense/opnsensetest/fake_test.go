@@ -1,0 +1,356 @@
+// SPDX-FileCopyrightText: 2026 opnsense-api-go contributors
+// SPDX-License-Identifier: BSD-2-Clause
+
+package opnsensetest_test
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/pipiobjo/opnsense-api-go/opnsense"
+	"github.com/pipiobjo/opnsense-api-go/opnsense/capability"
+	"github.com/pipiobjo/opnsense-api-go/opnsense/opnsensetest"
+)
+
+const (
+	settingsID = "quagga/ospfsettings"
+	neighbors  = "quagga/ospfsettings#neighbors.neighbor"
+	networks   = "quagga/ospfsettings#networks.network"
+)
+
+func setup(t *testing.T, cfg opnsensetest.Config) (*opnsensetest.Firewall, *opnsense.Client) {
+	t.Helper()
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Data = data
+	if cfg.Core == "" {
+		cfg.Core = "26.7.9_3"
+	}
+	if cfg.Plugins == nil {
+		cfg.Plugins = map[string]string{"os-frr": "2.1"}
+	}
+	fw := opnsensetest.New(t, cfg)
+	c, err := opnsense.New(context.Background(), opnsense.Config{
+		URL: fw.URL(), Key: opnsensetest.Key, Secret: opnsensetest.Secret,
+		TLS: opnsense.TLS{PinSHA256: fw.Pin()}, Capabilities: data, AutoApply: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fw, c
+}
+
+// TestFakeDetected: the client detects the configured versions.
+func TestFakeDetected(t *testing.T) {
+	_, c := setup(t, opnsensetest.Config{})
+	in := c.Instance()
+	if in.Core != "26.7.9_3" || in.Plugins["os-frr"] != "2.1" {
+		t.Errorf("detected %s %v", in.Core, in.Plugins)
+	}
+	if _, err := c.Entries(neighbors); err != nil {
+		t.Errorf("plugin resource not available: %v", err)
+	}
+}
+
+// TestFakeSettings: get, set of one field, other fields unchanged, apply.
+func TestFakeSettings(t *testing.T) {
+	fw, c := setup(t, opnsensetest.Config{})
+	s, err := c.Settings(settingsID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set(context.Background(), opnsense.Values{"enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after["enabled"] != true {
+		t.Errorf("enabled = %v", after["enabled"])
+	}
+	for k, v := range before {
+		if k != "enabled" && after[k] != v && !(v == nil && after[k] == nil) {
+			if _, isList := v.([]string); !isList {
+				t.Errorf("%s changed: %v -> %v", k, v, after[k])
+			}
+		}
+	}
+	if n := countApplies(fw); n == 0 {
+		t.Error("no apply after a change")
+	}
+}
+
+func countApplies(fw *opnsensetest.Firewall) int {
+	n := 0
+	for _, c := range fw.Calls() {
+		if strings.HasSuffix(c, "/reconfigure") {
+			n++
+		}
+	}
+	return n
+}
+
+// TestFakeEntriesLifecycle: add, get, find, set, delete, not found.
+func TestFakeEntriesLifecycle(t *testing.T) {
+	fw, c := setup(t, opnsensetest.Config{})
+	e, err := c.Entries(neighbors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	id, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1", "description": "n1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.Get(ctx, id)
+	if err != nil || v["address"] != "192.0.2.1" {
+		t.Fatalf("get: %v %v", v, err)
+	}
+	rows, err := e.Find(ctx, opnsense.Values{"description": "n1"})
+	if err != nil || len(rows) != 1 || rows[0].ID != id {
+		t.Fatalf("find: %v %v", rows, err)
+	}
+	if err := e.Set(ctx, id, opnsense.Values{"description": "n2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fw.Entries(neighbors)[id]["description"]; got != "n2" {
+		t.Errorf("stored description %q", got)
+	}
+	if err := e.Delete(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Get(ctx, id); !errors.Is(err, opnsense.ErrNotFound) {
+		t.Errorf("deleted entry: %v", err)
+	}
+}
+
+// TestFakeChangedElsewhere: a value changed outside the client reads back.
+func TestFakeChangedElsewhere(t *testing.T) {
+	fw, c := setup(t, opnsensetest.Config{})
+	e, _ := c.Entries(neighbors)
+	id, err := e.Add(context.Background(), opnsense.Values{"address": "192.0.2.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fw.Change(neighbors, id, "description", "elsewhere")
+	v, _ := e.Get(context.Background(), id)
+	if v["description"] != "elsewhere" {
+		t.Errorf("description %v", v["description"])
+	}
+	fw.Remove(neighbors, id)
+	if _, err := e.Get(context.Background(), id); !errors.Is(err, opnsense.ErrNotFound) {
+		t.Errorf("removed entry: %v", err)
+	}
+}
+
+// TestFakeValidation: a bad boolean is refused by the firewall (the
+// client's own check is bypassed with a raw call).
+func TestFakeValidation(t *testing.T) {
+	_, c := setup(t, opnsensetest.Config{})
+	var resp map[string]any
+	if err := c.Call(context.Background(), "POST", "/api/quagga/ospfsettings/set", map[string]any{"ospf": map[string]any{"enabled": "2"}}, &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp["result"] != "failed" {
+		t.Errorf("bad boolean accepted: %v", resp)
+	}
+}
+
+// TestFakeNormalizeAndDrop: the hooks make the client's read-back see a
+// converted value and a value that was not kept.
+func TestFakeNormalizeAndDrop(t *testing.T) {
+	_, c := setup(t, opnsensetest.Config{
+		Normalize: func(_, field, s string) string {
+			if field == "description" {
+				return strings.ToUpper(s)
+			}
+			return s
+		},
+		Drop: func(_, field string) bool { return field == "pollinterval" },
+	})
+	e, _ := c.Entries(neighbors)
+	_, err := e.Add(context.Background(), opnsense.Values{"address": "192.0.2.1", "description": "abc", "pollinterval": int64(30)})
+	var na *opnsense.ErrNotApplied
+	if !errors.As(err, &na) || len(na.Diffs) != 2 {
+		t.Fatalf("want two read-back differences, got %v", err)
+	}
+}
+
+// TestFakeOffered: relation fields offer the entries of the related list.
+func TestFakeOffered(t *testing.T) {
+	_, c := setup(t, opnsensetest.Config{})
+	e, err := c.Entries(networks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	areas, err := c.Entries("quagga/ospfsettings#areas.area")
+	if err != nil {
+		t.Fatal(err)
+	}
+	related := 0
+	for name, f := range e.Info().Fields {
+		if len(f.Relations) == 0 || f.Relations[0].Items != "areas.area" {
+			continue
+		}
+		related++
+		before, err := e.OfferedOptions(ctx, name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		id, err := areas.Add(ctx, opnsense.Values{"id": "0.0.0.1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		after, err := e.OfferedOptions(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(after) != len(before)+1 || after[len(after)-1].Value != id && !hasOption(after, id) {
+			t.Errorf("%s: offered %v after adding area %s", name, after, id)
+		}
+		// the firewall refuses a reference to an entry that does not exist
+		if _, err := e.Add(ctx, opnsense.Values{name: id, "ipaddr": "192.0.2.0", "netmask": "24"}); err != nil {
+			t.Fatalf("%s: a valid entry was refused: %v", name, err)
+		}
+		_, err = e.Add(ctx, opnsense.Values{name: "00000000-0000-4000-8000-999999999999", "ipaddr": "192.0.2.0", "netmask": "24"})
+		var val *opnsense.ErrValidation
+		if !errors.As(err, &val) || len(val.Fields) != 1 || (firstKey(val.Fields) != name && !strings.HasSuffix(firstKey(val.Fields), "."+name)) {
+			t.Errorf("%s: want a refusal naming only %s, got %v", name, name, err)
+		}
+	}
+	if related == 0 {
+		t.Fatal("no field relates to areas: the test checks nothing")
+	}
+}
+
+func firstKey(m map[string]string) string {
+	for k := range m {
+		return k
+	}
+	return ""
+}
+
+func hasOption(opts []opnsense.Option, v string) bool {
+	for _, o := range opts {
+		if o.Value == v {
+			return true
+		}
+	}
+	return false
+}
+
+// TestFakeHelpers: the default core is the newest release in the data;
+// Settings, Change and Applied show what happened on the fake.
+func TestFakeHelpers(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fw := opnsensetest.New(t, opnsensetest.Config{Data: data, Plugins: map[string]string{"os-frr": "2.1"}})
+	newest := ""
+	for _, r := range data.Catalog.Releases {
+		if newest == "" || capability.CompareVersions(r.Release, newest) > 0 {
+			newest = r.Release
+		}
+	}
+	if fw.Core() != newest {
+		t.Errorf("default core %s, want the newest release %s", fw.Core(), newest)
+	}
+	fw2, c2 := setup(t, opnsensetest.Config{})
+	s, _ := c2.Settings(settingsID)
+	if err := s.Set(context.Background(), opnsense.Values{"enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	if fw2.Settings(settingsID)["enabled"] != "1" {
+		t.Errorf("stored settings %v", fw2.Settings(settingsID))
+	}
+	if fw2.Applied("/api/quagga/service/reconfigure") != 1 {
+		t.Errorf("applied %d times", fw2.Applied("/api/quagga/service/reconfigure"))
+	}
+	fw2.Change(settingsID, "", "enabled", "0")
+	v, _ := s.Get(context.Background())
+	if v["enabled"] != false {
+		t.Errorf("settings changed elsewhere read as %v", v["enabled"])
+	}
+	if fw2.Settings("no/such") != nil || fw2.Entries("no/such") != nil {
+		t.Error("an unknown resource has data")
+	}
+}
+
+// TestFakeHTTP: OPNsense's answers to bad requests, set of an unknown UUID
+// (creates the entry), toggle, delete of an unknown entry.
+func TestFakeHTTP(t *testing.T) {
+	fw, c := setup(t, opnsensetest.Config{})
+	ctx := context.Background()
+	call := func(method, path string, body any) map[string]any {
+		var out map[string]any
+		_ = c.Call(ctx, method, path, body, &out)
+		return out
+	}
+	if err := c.Call(ctx, "GET", "/api/no/such/endpoint", nil, nil); err == nil {
+		t.Error("unknown endpoint answered")
+	}
+	id := "00000000-0000-4000-8000-000000000777"
+	if r := call("POST", "/api/quagga/ospfsettings/setNeighbor/"+id, map[string]any{"neighbor": map[string]any{"address": "192.0.2.7", "x": map[string]any{"nested": "ignored"}}}); r["result"] != "saved" {
+		t.Fatalf("set of an unknown uuid: %v", r)
+	}
+	if fw.Entries(neighbors)[id]["address"] != "192.0.2.7" {
+		t.Error("set of an unknown uuid did not create the entry")
+	}
+	before := fw.Entries(neighbors)[id]["enabled"]
+	call("POST", "/api/quagga/ospfsettings/toggleNeighbor/"+id, nil)
+	if after := fw.Entries(neighbors)[id]["enabled"]; after == before {
+		t.Errorf("toggle left enabled at %q", after)
+	}
+	call("POST", "/api/quagga/ospfsettings/toggleNeighbor/"+id+"/1", nil)
+	if fw.Entries(neighbors)[id]["enabled"] != "1" {
+		t.Error("toggle to 1")
+	}
+	if r := call("POST", "/api/quagga/ospfsettings/toggleNeighbor/00000000-0000-4000-8000-000000000999", nil); r["result"] != "not found" {
+		t.Errorf("toggle of an unknown entry: %v", r)
+	}
+	if r := call("POST", "/api/quagga/ospfsettings/delNeighbor/00000000-0000-4000-8000-000000000999", nil); r["result"] != "not found" {
+		t.Errorf("delete of an unknown entry: %v", r)
+	}
+	if r := call("GET", "/api/quagga/ospfsettings/getNeighbor", nil); r["neighbor"] == nil {
+		t.Errorf("blank template: %v", r)
+	}
+	// wrong credentials and a GET with a body type, as OPNsense answers them
+	for _, tc := range []struct {
+		key, ctype string
+		want       int
+	}{{"wrong", "", 401}, {opnsensetest.Key, "application/json", 400}} {
+		req, _ := http.NewRequest("GET", fw.URL()+"/api/core/firmware/status", nil)
+		req.SetBasicAuth(tc.key, opnsensetest.Secret)
+		if tc.ctype != "" {
+			req.Header.Set("Content-Type", tc.ctype)
+		}
+		resp, err := insecure().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Errorf("%+v: status %d", tc, resp.StatusCode)
+		}
+	}
+}
+
+// insecure is an HTTP client for raw requests to the fake (its
+// certificate is self-signed; the client under test pins it).
+func insecure() *http.Client {
+	return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} // #nosec G402 -- local test server
+}

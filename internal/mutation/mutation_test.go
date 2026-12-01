@@ -31,6 +31,14 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"the fake firewall accepts a reference to an entry that does not exist", "opnsense/opnsensetest/fake.go",
+		"\t\tcase fl.ReadShape == \"select\":\n",
+		"\t\tcase fl.ReadShape == \"select\" && false:\n",
+		"./opnsense/opnsensetest/", "^TestFakeOffered$"},
+	{"the fake firewall ignores the Normalize hook", "opnsense/opnsensetest/fake.go",
+		"\t\t\t\tv = f.cfg.Normalize(st.id, k, v)\n",
+		"",
+		"./opnsense/opnsensetest/", "^TestFakeNormalizeAndDrop$"},
 	{"a patch hotfix (26.7.10p1) is not the same release", "opnsense/capability/resolve.go",
 		"regexp.MustCompile(`^(\\d+(?:\\.\\d+)*)[^0-9.]`)",
 		"regexp.MustCompile(`^(\\d+(?:\\.\\d+)*)_`)",
