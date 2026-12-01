@@ -312,15 +312,20 @@ func SeriesOf(v string) string {
 	return parts[0] + "." + parts[1]
 }
 
-// hotfixRe: what a hotfix appends to a release in the core version: a
-// patch ("26.7.10p1") and a package revision ("26.7.9_1").
-var hotfixRe = regexp.MustCompile(`(p\d+)?(_\d+)?$`)
+// hotfixRe: a release ("26.7.10": numbers and dots) and a hotfix suffix
+// that starts with neither a digit nor a dot. OPNsense publishes no rule
+// for hotfix names ("_1", and "p1" since 26.7.10); any such suffix counts,
+// while 26.7.1 stays apart from 26.7.10 and a beta "26.1.b" is no hotfix.
+var hotfixRe = regexp.MustCompile(`^(\d+(?:\.\d+)*)[^0-9.]`)
 
 // ReleaseOf strips the hotfix: 26.7.9_1 -> 26.7.9, 26.7.10p1 -> 26.7.10.
 // The same rule is pkgrepo.ReleaseOf in opnsense-api-spec; change both
 // together.
 func ReleaseOf(v string) string {
-	return hotfixRe.ReplaceAllString(v, "")
+	if m := hotfixRe.FindStringSubmatch(v); m != nil {
+		return m[1]
+	}
+	return v
 }
 
 // CompareVersions compares package versions such as 26.7.9_1, 1.0_6 or

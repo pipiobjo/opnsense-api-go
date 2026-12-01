@@ -244,7 +244,7 @@ func TestCompareVersions(t *testing.T) {
 			t.Errorf("CompareVersions(%s, %s) must be 0 both ways", eq[0], eq[1])
 		}
 	}
-	if SeriesOf("26.7.9_3") != "26.7" || ReleaseOf("26.7.9_3") != "26.7.9" || ReleaseOf("26.7.10p1") != "26.7.10" || ReleaseOf("26.7.10p1_2") != "26.7.10" || SeriesOf("26.7.10p1") != "26.7" || SeriesOf("26.1") != "26.1" {
+	if SeriesOf("26.7.9_3") != "26.7" || ReleaseOf("26.7.9_3") != "26.7.9" || ReleaseOf("26.7.10p1") != "26.7.10" || ReleaseOf("26.7.10p1_2") != "26.7.10" || ReleaseOf("26.7.10-h1") != "26.7.10" || ReleaseOf("26.1.b") != "26.1.b" || SeriesOf("26.7.10p1") != "26.7" || SeriesOf("26.1") != "26.1" {
 		t.Error("SeriesOf/ReleaseOf")
 	}
 }

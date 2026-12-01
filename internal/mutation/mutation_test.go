@@ -32,8 +32,8 @@ type mutant struct {
 // secrets and verification.
 var mutants = []mutant{
 	{"a patch hotfix (26.7.10p1) is not the same release", "opnsense/capability/resolve.go",
-		"regexp.MustCompile(`(p\\d+)?(_\\d+)?$`)",
-		"regexp.MustCompile(`(_\\d+)?$`)",
+		"regexp.MustCompile(`^(\\d+(?:\\.\\d+)*)[^0-9.]`)",
+		"regexp.MustCompile(`^(\\d+(?:\\.\\d+)*)_`)",
 		"./opnsense/capability/", "^TestResolveReal$"},
 	{"the pattern checks the value as written, not as stored (ChangeCase)", "opnsense/capability/values.go",
 		"	s = f.Stored(s) // the firewall checks the stored value\n",
