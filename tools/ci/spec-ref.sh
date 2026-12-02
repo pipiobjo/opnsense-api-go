@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 opnsense-api-go contributors
 # SPDX-License-Identifier: BSD-2-Clause
 # The one pin on opnsense-api-spec: the commit whose test VM action
-# (ci.yml) and watchdog script (watchdog.yml) this repository uses. It
-# lives in tools/ci/spec-ref (a commit hash, one line) and nowhere else.
+# (ci.yml), watchdog script (watchdog.yml) and Scorecard script
+# (scorecard.yml) this repository uses. It lives in tools/ci/spec-ref (a
+# commit hash, one line) and nowhere else.
 #
 #   tools/ci/spec-ref.sh get        the pinned commit
 #   tools/ci/spec-ref.sh latest     the spec's main, if its promotion passed

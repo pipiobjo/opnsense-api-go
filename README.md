@@ -1,5 +1,7 @@
 # opnsense-api-go
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/pipiobjo/opnsense-api-go/badge)](https://scorecard.dev/viewer/?uri=github.com/pipiobjo/opnsense-api-go)
+
 A Go client for the [OPNsense](https://opnsense.org) API that adapts to the
 firewall it talks to. It detects the core version and the installed
 plugins, looks up what exactly that combination offers in the

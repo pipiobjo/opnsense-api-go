@@ -13,6 +13,7 @@ Why the automation looks as it does:
 | `spec-update.yml` | daily | moves `tools/ci/spec-ref` and `tools/ci/catalog-ref` through a tested branch `spec-pin/...`; asks Dependabot pull requests behind `main` to rebase |
 | `automerge.yml` | Dependabot pull request | turns on GitHub's auto-merge (rebase) |
 | `watchdog.yml` | daily | the one `needs-you` issue (the spec repository's `tools/ci/alerts.sh`) |
+| `scorecard.yml` | weekly, after a change of branch protection | publishes the OpenSSF Scorecard result (the README badge) and keeps one public issue labelled `scorecard` per check below 10, opened, edited and closed by the workflow (the spec repository's `tools/ci/scorecard.sh`; never a `needs-you` issue); why a check is below 10 by decision: `.github/scorecard-notes.json` |
 | `codeql.yml` | push to `main`, pull request, weekly | CodeQL static analysis; findings under Security -> Code scanning, not blocking |
 | `release.yml` | a tag `v*` pushed by a maintainer | the whole `ci.yml`, then a GitHub release with SBOM, coverage, `SHA256SUMS` and attestations |
 
@@ -22,12 +23,13 @@ No workflow needs a secret; all use the job token.
 
 The client depends on opnsense-api-spec for three things: the capability
 data (`tools/ci/catalog.sh`, the release in `tools/ci/catalog-ref`), the
-test VM action (`ci.yml`), and the watchdog script (`watchdog.yml`), both
-at the commit in `tools/ci/spec-ref`. A copy keeps using the upstream
-spec repository; to use your own copy of the spec as well, change the
-repository name in `tools/ci/catalog.sh`, `tools/ci/catalog-ref.sh`,
-`tools/ci/spec-ref.sh` (`SPEC_URL`) and the spec checkout in `ci.yml`
-and `watchdog.yml`.
+test VM action (`ci.yml`), and the watchdog and Scorecard scripts
+(`watchdog.yml`, `scorecard.yml`), all at the commit in
+`tools/ci/spec-ref`. A copy keeps using the upstream spec repository; to
+use your own copy of the spec as well, change the repository name in
+`tools/ci/catalog.sh`, `tools/ci/catalog-ref.sh`, `tools/ci/spec-ref.sh`
+(`SPEC_URL`) and the spec checkout in `ci.yml`, `watchdog.yml` and
+`scorecard.yml`.
 
 1. Fork or copy the repository.
 2. Settings -> General: allow auto-merge; allow rebase merging;
@@ -61,7 +63,7 @@ and `watchdog.yml`.
 
 | File | Names | Moved by |
 |---|---|---|
-| `tools/ci/spec-ref` | the spec commit of the test VM action and the watchdog script | `spec-update.yml`, only to a commit whose `promote.yml` passed |
+| `tools/ci/spec-ref` | the spec commit of the test VM action and the watchdog and Scorecard scripts | `spec-update.yml`, only to a commit whose `promote.yml` passed |
 | `tools/ci/catalog-ref` | the data `ci.yml` tests with (`catalog-v1-<data_id>`) | `spec-update.yml`, to the state the spec's pointer release `catalog-v1` names (`tools/ci/catalog-ref.sh latest`) |
 
 Both move together on one branch `spec-pin/<spec>-<data_id>-<main>`;
