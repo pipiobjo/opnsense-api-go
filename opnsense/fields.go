@@ -134,7 +134,11 @@ type Info struct {
 	// the data of the nearest version of the series is used (a warning in
 	// Instance().Warnings), so Verified comes from another version.
 	Assumed bool
-	Fields  map[string]FieldInfo
+	// Apply: the endpoint that activates saved changes of this resource
+	// ("" : saved is active). Resources that share it are activated by one
+	// call (Entries.Apply or Settings.Apply of any of them).
+	Apply  string
+	Fields map[string]FieldInfo
 }
 
 // VerifiedOn names the release the contract test ran on for this
@@ -168,7 +172,7 @@ func (s *Settings) Info() Info { return s.b.info() }
 
 func (b *bound) info() Info {
 	in := Info{ID: b.id, Kind: b.res.Kind, Package: b.pkg, Version: b.version,
-		SharedWith: slices.Clone(b.res.SharedWith), ReadOnly: b.readOnly, Fields: map[string]FieldInfo{}}
+		SharedWith: slices.Clone(b.res.SharedWith), ReadOnly: b.readOnly, Apply: b.api.Apply, Fields: map[string]FieldInfo{}}
 	if b.c.cfg.ReadOnly {
 		in.ReadOnly = readOnlyModeReason
 	}

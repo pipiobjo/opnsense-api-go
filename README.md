@@ -220,7 +220,8 @@ tested. A non-nil `Verified` does not mean written: `WriteVerified()` is
 true only when read and write passed, the version is in the data (not
 `Assumed`), and for settings a value was changed and restored;
 `VerifiedOn()` names the release. A provider warns where `WriteVerified()`
-is false. `Check(values)` runs every check a write would run without
+is false. `Apply` is the endpoint that activates saved changes (empty: saved
+is active); resources with the same endpoint are activated by one call. `Check(values)` runs every check a write would run without
 sending anything, for plan time: fields, types, options, one value for a
 single select, a required field left empty, and the `limits` the data
 publishes: an integer range, a pattern and length, forbidden characters,

@@ -54,6 +54,9 @@ func TestInfo(t *testing.T) {
 	if in.ID != neighbors || in.Kind != "entries" || in.Package != "os-frr" || in.Version != "2.1" || in.ReadOnly != "" {
 		t.Errorf("info: %+v", in)
 	}
+	if in.Apply != "/api/quagga/service/reconfigure" {
+		t.Errorf("Apply: %q", in.Apply)
+	}
 	if len(in.SharedWith) != 1 || in.SharedWith[0] != "quagga/other" {
 		t.Errorf("SharedWith: %v", in.SharedWith)
 	}
