@@ -31,7 +31,8 @@ The module uses the Go standard library only; there is no third-party
 code in what you build. Its SBOM (attached to each release) therefore
 lists the module and the Go release.
 
-CI uses GitHub's own actions and `jdx/mise-action`, pinned by commit
+CI uses GitHub's own actions (including CodeQL) and `jdx/mise-action`,
+pinned by commit
 hash, and the official CycloneDX generator for Go (`cyclonedx-gomod`) in
 the digest-pinned `golang` image, isolated in rootless Podman. Dependabot
 alerts are on, and Dependabot proposes action updates monthly;

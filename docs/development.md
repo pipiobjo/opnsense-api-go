@@ -13,6 +13,7 @@ Why the automation looks as it does:
 | `spec-update.yml` | daily | moves `tools/ci/spec-ref` and `tools/ci/catalog-ref` through a tested branch `spec-pin/...`; asks Dependabot pull requests behind `main` to rebase |
 | `automerge.yml` | Dependabot pull request | turns on GitHub's auto-merge (rebase) |
 | `watchdog.yml` | daily | the one `needs-you` issue (the spec repository's `tools/ci/alerts.sh`) |
+| `codeql.yml` | push to `main`, pull request, weekly | CodeQL static analysis; findings under Security -> Code scanning, not blocking |
 | `release.yml` | a tag `v*` pushed by a maintainer | the whole `ci.yml`, then a GitHub release with SBOM, coverage, `SHA256SUMS` and attestations |
 
 No workflow needs a secret; all use the job token.
