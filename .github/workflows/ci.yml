@@ -54,6 +54,8 @@ jobs:
     name: test (Go ${{ matrix.go }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           minimum_release_age: 7d # only mise releases at least a week old
@@ -120,6 +122,8 @@ jobs:
       GH_TOKEN: ${{ github.token }} # gh attestation verify only; downloads are anonymous
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           minimum_release_age: 7d # only mise releases at least a week old
@@ -152,6 +156,8 @@ jobs:
     name: integration (${{ matrix.release }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           minimum_release_age: 7d # only mise releases at least a week old
@@ -188,8 +194,12 @@ jobs:
           # request timeouts stretched by the factor the VM harness used for
           # its own waits (an output of the spec's test VM action)
           TESTVM_SLOW: ${{ steps.vm.outputs.slow }}
+          # the VM's answers reach the shell as data, never as script text
+          VM_VERSION: ${{ steps.vm.outputs.version }}
+          VM_ACCEL: ${{ steps.vm.outputs.acceleration }}
+          VM_FAILED: ${{ steps.vm.outputs.failed || 'none' }}
         run: |
-          echo "instance ${{ steps.vm.outputs.version }}, ${{ steps.vm.outputs.acceleration }} (waits x${{ steps.vm.outputs.slow }}), plugins not installed: ${{ steps.vm.outputs.failed || 'none' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "instance $VM_VERSION, $VM_ACCEL (waits x$TESTVM_SLOW), plugins not installed: $VM_FAILED" >> "$GITHUB_STEP_SUMMARY"
           go test -count=1 -tags integration -timeout 150m -v \
             -coverpkg=github.com/pipiobjo/opnsense-api-go/... -coverprofile=integration.out \
             ./test/integration/ 2>&1 | tee integration.log
@@ -204,7 +214,8 @@ jobs:
         if: always() && steps.vm.outputs.url != ''
         env:
           FAILED: ${{ steps.vm.outputs.failed }}
-        run: mkdir -p plugins && printf '%s' "$FAILED" > "plugins/${{ matrix.release }}.txt"
+          RELEASE: ${{ matrix.release }}
+        run: mkdir -p plugins && printf '%s' "$FAILED" > "plugins/$RELEASE.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.vm.outputs.url != ''
         with:
