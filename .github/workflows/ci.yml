@@ -61,9 +61,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        # the two supported Go releases: go.mod's minimum and the newest;
-        # patch releases arrive without a commit
-        go: ["1.26", "1.27"]
+        # go.mod's minimum, and the newest Go release: a new release is
+        # tested without a commit (decision of 2026-12-06, review D5)
+        go: ["1.26", "latest"]
     name: test (Go ${{ matrix.go }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
