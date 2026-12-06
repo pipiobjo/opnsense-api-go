@@ -352,13 +352,14 @@ depends on a commit (a Go pseudo-version). A release is a version tag; the
 Go module proxy serves it. Each release also has a GitHub release (`release.yml`, after the whole test suite
 passed) with a software bill of materials (CycloneDX 1.6, made with the
 official CycloneDX generator for Go), the unit test coverage report and
-`SHA256SUMS`, all with a provenance attestation:
+`SHA256SUMS`, all with a provenance attestation, which is attached as
+`SHA256SUMS.sigstore.json`:
 
 ```sh
 # once a release exists; <tag> is its version, e.g. v1.2.3
 gh release download <tag> -R pipiobjo/opnsense-api-go -D rel && cd rel
 sha256sum -c SHA256SUMS
-gh attestation verify opnsense-api-go-<tag>.cdx.json -R pipiobjo/opnsense-api-go
+gh attestation verify SHA256SUMS --bundle SHA256SUMS.sigstore.json -R pipiobjo/opnsense-api-go
 ```
 
 The module depends on the Go standard library only, so the SBOM lists the

@@ -7,8 +7,11 @@
 #   test     the whole suite of ci.yml (unit tests with coverage, the
 #            integration tests on the newest release of each series)
 #   release  SBOM (CycloneDX, tools/ci/sbom.sh), SHA256SUMS, provenance
-#            attestation of both, and a GitHub release with them and the
-#            coverage reports. Versions below v1 are marked pre-release.
+#            attestation of both, and a GitHub release with them, the
+#            coverage reports and the attestation as the asset
+#            SHA256SUMS.sigstore.json (the spec repository's
+#            tools/ci/assets.sh at tools/ci/spec-ref, as for its own
+#            releases). Versions below v1 are marked pre-release.
 # Tags v* are protected by a ruleset: never moved or deleted.
 name: release
 
@@ -63,16 +66,31 @@ jobs:
           rmdir out/coverage
           (cd out && sha256sum -- * > SHA256SUMS)
           cat out/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/*
+      - name: Spec commit
+        id: spec
+        run: echo "ref=$(tools/ci/spec-ref.sh get)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pipiobjo/opnsense-api-spec
+          ref: ${{ steps.spec.outputs.ref }}
+          path: spec
+          sparse-checkout: tools/ci
+          persist-credentials: false
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           tag="${GITHUB_REF_NAME}"
+          # shellcheck source=/dev/null
+          . spec/tools/ci/assets.sh
+          provenance_asset "$BUNDLE" out >/dev/null
           pre=()
           case "$tag" in v0.*|*-*) pre=(--prerelease) ;; esac
           gh release create "$tag" --verify-tag "${pre[@]}" --title "$tag" \
-            --notes "Go module: \`go get github.com/pipiobjo/opnsense-api-go@$tag\`. Attached: SBOM (CycloneDX 1.6), unit test coverage report, SHA256SUMS. Verify: \`sha256sum -c SHA256SUMS\`; provenance: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. What is tested: docs/testing.md." \
+            --notes "Go module: \`go get github.com/pipiobjo/opnsense-api-go@$tag\`. Attached: SBOM (CycloneDX 1.6), unit test coverage report, SHA256SUMS, and SHA256SUMS.sigstore.json, its build provenance attestation. Verify: \`sha256sum -c SHA256SUMS\`; provenance: \`gh attestation verify SHA256SUMS --bundle SHA256SUMS.sigstore.json -R $GITHUB_REPOSITORY\`. What is tested: docs/testing.md." \
             out/*

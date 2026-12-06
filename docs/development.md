@@ -15,7 +15,7 @@ Why the automation looks as it does:
 | `watchdog.yml` | daily | the one `needs-you` issue (the spec repository's `tools/ci/alerts.sh`) |
 | `scorecard.yml` | weekly, after a change of branch protection | publishes the OpenSSF Scorecard result (the README badge) and keeps one public issue labelled `scorecard` per check below 10, opened, edited and closed by the workflow (the spec repository's `tools/ci/scorecard.sh`; never a `needs-you` issue); the assessment each issue shows (done, accepted, resolves by itself): `.github/scorecard-notes.json` |
 | `codeql.yml` | push to `main`, pull request, weekly; started by `spec-update.yml` for each pin pull request (the job token starts no workflow) | CodeQL static analysis; findings under Security -> Code scanning, not blocking |
-| `release.yml` | a tag `v*` pushed by a maintainer | the whole `ci.yml`, then a GitHub release with SBOM, coverage, `SHA256SUMS` and attestations |
+| `release.yml` | a tag `v*` pushed by a maintainer | the whole `ci.yml`, then a GitHub release with SBOM, coverage, `SHA256SUMS` and its attestation, also as the asset `SHA256SUMS.sigstore.json` (the spec repository's `tools/ci/assets.sh`) |
 
 No workflow needs a secret; all use the job token.
 
