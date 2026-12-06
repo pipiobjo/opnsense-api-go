@@ -287,6 +287,59 @@ func TestInfoOverwritten(t *testing.T) {
 	}
 }
 
+// TestFakeFamilies: families of one entry list (as bind's primary and
+// secondary domains) share the entries; a family's add sets its own
+// values and its search lists only the entries that have them.
+func TestFakeFamilies(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := data.Docs["os-frr"]
+	base := doc.Resources[neighbors]
+	fam := *base
+	fam.Family = "x"
+	fam.API = nil
+	for _, a := range base.API {
+		c := *a
+		c.Operations = map[string]*capability.Operation{}
+		for name, op := range a.Operations {
+			o := *op
+			switch name {
+			case "add":
+				o.Path, o.Forced = o.Path+"X", map[string]string{"description": "x"}
+			case "search":
+				o.Path += "X"
+			}
+			c.Operations[name] = &o
+		}
+		fam.API = append(fam.API, &c)
+	}
+	doc.Resources[neighbors+"@x"] = &fam
+	_, c := setup(t, opnsensetest.Config{Data: data})
+	ctx := context.Background()
+	plain, _ := c.Entries(neighbors)
+	x, err := c.Entries(neighbors + "@x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	idX, err := x.Add(ctx, opnsense.Values{"address": "192.0.2.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plain.Add(ctx, opnsense.Values{"address": "192.0.2.2", "description": "y"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := plain.Get(ctx, idX) // the shared get finds the family's entry
+	if err != nil || got["description"] != "x" {
+		t.Errorf("family entry through the shared get: %v %v", got, err)
+	}
+	rows, err := x.Rows(ctx)
+	if err != nil || len(rows) != 1 || rows[0].ID != idX {
+		t.Errorf("the family's search lists %v (%v), want only %s", rows, err, idX)
+	}
+}
+
 // TestFakeAllPlugins: every plugin of the release's composition is
 // installed, at the version the data was built from.
 func TestFakeAllPlugins(t *testing.T) {

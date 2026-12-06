@@ -102,6 +102,10 @@ type route struct {
 	prefix       bool // path + "/" + params
 	st           *store
 	op           string
+	// the values this endpoint sets itself (an add of a family of entries,
+	// as bind's addPrimaryDomain sets type "primary"); a family's search
+	// lists only the entries that have its add's values
+	forced, filter map[string]string
 }
 
 // New starts a fake with the resources of the given versions and stops it
@@ -125,6 +129,7 @@ func New(t testing.TB, cfg Config) *Firewall {
 		t.Fatalf("opnsensetest: %v", err)
 	}
 	f := &Firewall{t: t, cfg: cfg, res: map[string]*store{}, apply: map[string]int{}}
+	lists := map[string]*store{} // model class and item path -> the store families share
 	for pkg, r := range rs.Packages {
 		doc := cfg.Data.Docs[pkg]
 		if doc == nil || r.Fragment == "" {
@@ -139,6 +144,12 @@ func New(t testing.TB, cfg Config) *Firewall {
 				continue
 			}
 			st := &store{id: id, res: res, api: api, fields: res.FieldsFor(r.Fragment), required: map[string]bool{}, entries: map[string]map[string]string{}}
+			list := strings.ToLower(api.Model) + "#" + api.ModelPath
+			if shared, ok := lists[list]; ok && res.Kind != "settings" {
+				st = shared // families of one entry list: one set of entries
+			} else if res.Kind != "settings" {
+				lists[list] = st
+			}
 			// required as the contract test found it for this fragment
 			v := res.Verified[r.Fragment]
 			if v != nil && v.SameDefinitionAs != "" {
@@ -153,9 +164,17 @@ func New(t testing.TB, cfg Config) *Firewall {
 				st.settings = st.blank()
 			}
 			f.res[id] = st
+			var filter map[string]string
+			if add := api.Operations["add"]; add != nil && res.Family != "" {
+				filter = add.Forced
+			}
 			for name, op := range api.Operations {
 				for _, m := range op.Methods {
-					f.routes = append(f.routes, route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name})
+					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name, forced: op.Forced}
+					if name == "search" {
+						rt.filter = filter
+					}
+					f.routes = append(f.routes, rt)
 				}
 			}
 		}
@@ -405,7 +424,13 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 		return wrap(f.render(st, e))
 	case "search":
 		rows := []map[string]any{}
+	entries:
 		for _, id := range st.order {
+			for k, v := range rt.filter {
+				if st.entries[id][k] != v {
+					continue entries
+				}
+			}
 			row := map[string]any{"uuid": id}
 			for k, v := range st.entries[id] {
 				if !st.fields[k].WriteOnly {
@@ -446,6 +471,9 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 				v = f.cfg.Normalize(st.id, k, v)
 			}
 			target[k] = v
+		}
+		for k, v := range rt.forced {
+			target[k] = v // the endpoint's own values win, as in OPNsense
 		}
 		if bad := f.validate(st, target, creating, wrapper); len(bad) > 0 {
 			return map[string]any{"result": "failed", "validations": bad}
