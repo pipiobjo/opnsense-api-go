@@ -197,6 +197,9 @@ jobs:
           persist-credentials: false
       - name: Test VM ${{ matrix.release }} with all plugins
         id: vm
+        # KVM about 11 min, a runner without KVM 50 to 60 (the spec's
+        # pipeline, 2026-12); a hang fails here instead of using the job's time
+        timeout-minutes: 120
         uses: ./.spec/.github/actions/testvm
         with:
           series: ${{ matrix.series }}
