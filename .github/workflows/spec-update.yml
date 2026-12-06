@@ -11,7 +11,8 @@
 # When either is behind, the job pin commits the new pins to a branch
 # spec-pin/..., starts ci.yml there (the whole suite against the new data:
 # unit tests, then every series on a VM with every plugin) and opens a
-# pull request with auto-merge: GitHub rebases it onto main once "ci
+# pull request with auto-merge (and starts CodeQL for it, codeql.yml:
+# a pull request opened by the job token starts no workflow itself): GitHub rebases it onto main once "ci
 # passed" is green on it (ruleset "main: tested"); the next run deletes
 # the merged branch. A later run merges a passed one
 # whose auto-merge did not fire. Not a fast-forward of main by the job
@@ -48,7 +49,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # push and delete the branch spec-pin/..., merge it
-      actions: write # start and rerun ci.yml on it
+      actions: write # start and rerun ci.yml on it, start codeql.yml for its pull request
       pull-requests: write # open and merge its pull request
     env:
       GH_TOKEN: ${{ github.token }}
@@ -107,7 +108,8 @@ jobs:
             gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref "$branch"
             url=$(open_pr)
             gh pr merge "$url" -R "$GITHUB_REPOSITORY" --auto --rebase
-            echo "proposed spec ${new_spec:0:12} and data $new_data on $branch ($url, auto-merge on); ci.yml started" | tee -a "$GITHUB_STEP_SUMMARY"
+            gh workflow run codeql.yml -R "$GITHUB_REPOSITORY" --ref main -f pr="${url##*/}"
+            echo "proposed spec ${new_spec:0:12} and data $new_data on $branch ($url, auto-merge on); ci.yml and codeql.yml started" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           # proposed before on this main: its ci.yml run decides. A passed

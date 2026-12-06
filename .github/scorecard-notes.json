@@ -1,8 +1,9 @@
 {
-  "Branch-Protection": "main cannot be deleted or force-pushed, and merges need a passing CI run on an up-to-date branch. Pull requests and reviews are not required, and the maintainer may push directly: the project has one maintainer, and a required review nobody can give would stop the automatic updates of the spec pin and of dependencies.",
-  "CII-Best-Practices": "The project is not registered for an OpenSSF Best Practices badge (bestpractices.dev).",
-  "Code-Review": "The project has one maintainer, so changes are not reviewed by a second person. In place of a review, CI runs the unit tests and the integration tests against throwaway OPNsense VMs of every supported series on every push.",
-  "Contributors": "The project has one maintainer; the check counts the organisations of recent contributors.",
-  "Maintained": "The check gives 0 to every repository younger than 90 days, whatever its activity.",
-  "SAST": "CodeQL runs on every push since 2026-12-02 (codeql.yml). The check counts the last 30 commits, so the score rises as older commits drop out."
+  "Branch-Protection": "main cannot be deleted or force-pushed, and merges need a passing CI run on an up-to-date branch. Pull requests and reviews are not required, and the maintainer may push directly: the project has one maintainer, and a required review nobody can give would stop the automatic updates of the spec pin and of dependencies. Accepted while the project has one maintainer.",
+  "CI-Tests": "Pull request #9 (2026-11-29) reached main together with the client change it needed, without a passing CI run of its own; the other merged pull requests passed CI. The check counts the last 30 commits, so the score returns to 10 when #9 drops out.",
+  "CII-Best-Practices": "Not planned: the project is not registered for an OpenSSF Best Practices badge (bestpractices.dev).",
+  "Code-Review": "The project has one maintainer, so changes are not reviewed by a second person. In place of a review, CI runs the unit tests and the integration tests against throwaway OPNsense VMs of every supported series on every push. Accepted while the project has one maintainer.",
+  "Contributors": "Accepted: the project has one maintainer, and the check counts the organisations of recent contributors.",
+  "Maintained": "Resolves without action: the check gives 0 to every repository younger than 90 days, whatever its activity; this one is assessed from 2027-02-13.",
+  "SAST": "CodeQL runs on every push since 2026-12-02 and on every spec pin pull request since 2026-12-06 (spec-update.yml starts it: a pull request opened by the job token starts no workflow itself). The check counts the pull requests among the last 30 commits, so the score rises as older ones drop out."
 }
