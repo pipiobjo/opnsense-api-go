@@ -572,7 +572,7 @@ func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error 
 	}
 	unlock, err := c.lock(ctx, "apply:"+p)
 	if err != nil {
-		return err
+		return &ErrApply{Endpoint: p, Err: err}
 	}
 	defer unlock()
 	c.mu.Lock()
@@ -583,7 +583,7 @@ func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error 
 	}
 	var resp map[string]any
 	if err := c.t.Post(ctx, p, nil, &resp, c.cfg.ApplyTimeout); err != nil {
-		return err
+		return &ErrApply{Endpoint: p, Err: err}
 	}
 	if !applyOK(resp) {
 		return &ErrApply{Endpoint: p, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}

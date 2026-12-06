@@ -40,6 +40,7 @@ type fakeFirewall struct {
 
 	// failure modes
 	applyAnswer   map[string]any    // answer of reconfigure (default {"status":"ok"})
+	applyStatus   int               // HTTP status of reconfigure (default 200)
 	applyGate     chan struct{}     // if set, reconfigure waits for it (without holding mu)
 	applyStart    chan struct{}     // closed when reconfigure is entered
 	infoStatus    int               // HTTP status of firmware/info (default 200)
@@ -293,6 +294,10 @@ func (f *fakeFirewall) handle(w http.ResponseWriter, r *http.Request) {
 		reply(map[string]any{"rows": rows, "rowCount": len(rows), "total": total, "current": 1})
 	case p == "/api/quagga/service/reconfigure":
 		f.applied++
+		if f.applyStatus != 0 {
+			w.WriteHeader(f.applyStatus)
+			return
+		}
 		if f.applyAnswer != nil {
 			reply(f.applyAnswer)
 			return

@@ -159,16 +159,24 @@ func (e *ErrNotApplied) Error() string {
 	return msg
 }
 
-// ErrApply: an apply endpoint did not answer {"status": "ok"}. The
-// configuration is saved but maybe not active; the endpoint stays pending.
+// ErrApply: an apply endpoint did not answer {"status": "ok"}, or the call
+// itself failed (Err). The configuration is saved but maybe not active;
+// the endpoint stays pending. Every apply failure is an ErrApply, so a
+// caller can tell "saved, not activated" from a refused write.
 type ErrApply struct {
 	Endpoint string
 	Answer   string // the raw answer, at most 300 bytes (a cut one ends in "...")
+	Err      error  // the call failed (for example HTTP 500); Answer is empty then
 }
 
 func (e *ErrApply) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("opnsense: apply %s failed: %v", e.Endpoint, e.Err)
+	}
 	return fmt.Sprintf("opnsense: apply %s did not report ok: %s", e.Endpoint, transport.Trunc([]byte(e.Answer)))
 }
+
+func (e *ErrApply) Unwrap() error { return e.Err }
 
 // ErrDecode: some fields of an object could not be decoded (an unexpected
 // shape). The other fields are returned together with this error, so a

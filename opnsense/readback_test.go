@@ -6,6 +6,7 @@ package opnsense
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"testing"
 
@@ -111,5 +112,32 @@ func TestAutoApplyAfterReadBack(t *testing.T) {
 	var ea *ErrApply
 	if !errors.As(err, &na) || !errors.As(err, &ea) {
 		t.Errorf("want both ErrNotApplied and ErrApply: %v", err)
+	}
+}
+
+// Claim (README, errors table): every failed activation is an ErrApply,
+// also when the apply call itself fails (HTTP 500), so a caller can tell
+// "saved, not activated" from a refused write; the cause stays reachable.
+func TestAutoApplyCallFailureIsErrApply(t *testing.T) {
+	ctx := context.Background()
+	f := newFake(t)
+	f.applyStatus = http.StatusInternalServerError
+	c, err := connect(t, f, func(cfg *Config) { cfg.AutoApply = true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := c.Entries(neighbors)
+	id, err := n.Add(ctx, Values{"address": "192.0.2.10"})
+	var ea *ErrApply
+	var he *HTTPError
+	if id == "" || !errors.As(err, &ea) || ea.Err == nil || !errors.As(err, &he) {
+		t.Errorf("want the new ID and an ErrApply wrapping the HTTP error: id %q, %v", id, err)
+	}
+	var na *ErrNotApplied
+	if errors.As(err, &na) {
+		t.Errorf("the value was kept; no read-back difference: %v", err)
+	}
+	if len(c.Pending()) != 1 {
+		t.Errorf("the endpoint must stay pending: %v", c.Pending())
 	}
 }
