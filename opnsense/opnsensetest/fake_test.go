@@ -221,6 +221,24 @@ func TestFakeStoresAsTheData(t *testing.T) {
 	}
 }
 
+// TestFakeFailApply: the hook makes an activation fail; the change is
+// saved, and the client reports ErrApply.
+func TestFakeFailApply(t *testing.T) {
+	fail := true
+	fw, c := setup(t, opnsensetest.Config{FailApply: func(string) bool { return fail }})
+	e, _ := c.Entries(neighbors)
+	ctx := context.Background()
+	id, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1"})
+	var ea *opnsense.ErrApply
+	if !errors.As(err, &ea) || id == "" || len(fw.Entries(neighbors)) != 1 {
+		t.Fatalf("failed activation: %v, id %q", err, id)
+	}
+	fail = false
+	if err := e.Apply(ctx); err != nil || fw.Applied(ea.Endpoint) != 1 {
+		t.Errorf("later activation: %v, applied %d", err, fw.Applied(ea.Endpoint))
+	}
+}
+
 // TestFakeOffered: relation fields offer the entries of the related list.
 func TestFakeOffered(t *testing.T) {
 	_, c := setup(t, opnsensetest.Config{})

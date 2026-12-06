@@ -61,6 +61,11 @@ type Config struct {
 	// Drop, if set and true for a field, makes writes of it answer
 	// "saved" without storing it.
 	Drop func(resource, field string) bool
+	// FailApply, if set and true for an apply endpoint (e.g.
+	// "/api/kea/service/reconfigure"), makes that endpoint answer
+	// {"status": "failed"}: the change stays saved, not activated. It is
+	// called for each apply, so a test can let a later one succeed.
+	FailApply func(path string) bool
 }
 
 // Firewall is a running fake.
@@ -188,7 +193,7 @@ func (f *Firewall) Calls() []string {
 	return slices.Clone(f.calls)
 }
 
-// Applied counts the calls of an apply endpoint.
+// Applied counts the successful calls of an apply endpoint.
 func (f *Firewall) Applied(path string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -321,6 +326,10 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, st := range f.res {
 		if st.api.Apply == p && r.Method == http.MethodPost {
+			if f.cfg.FailApply != nil && f.cfg.FailApply(p) {
+				reply(map[string]any{"status": "failed"})
+				return
+			}
 			f.apply[p]++
 			reply(map[string]any{"status": "ok"})
 			return
