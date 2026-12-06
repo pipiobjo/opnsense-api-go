@@ -266,6 +266,34 @@ func TestFakeDynamicOptions(t *testing.T) {
 	}
 }
 
+// TestFakeOffersSampled: a field whose values only the firewall decides
+// (a certificate, a configd action) offers the values of the contract
+// test's samples, which a real firewall offered and accepted.
+func TestFakeOffersSampled(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	areas := "quagga/ospfsettings#areas.area"
+	for _, v := range data.Docs["os-frr"].Resources[areas].Fields["type"] {
+		v.Gaps = append(v.Gaps, capability.GapOptionsDynamic)
+		v.Limits = &capability.Limits{Offered: true}
+	}
+	_, c := setup(t, opnsensetest.Config{Data: data})
+	e, _ := c.Entries(areas)
+	ctx := context.Background()
+	opts, err := e.OfferedOptions(ctx, "type")
+	if err != nil || len(opts) != 1 || opts[0].Value != "stub" {
+		t.Fatalf("offered %v (%v), want the sample's stub", opts, err)
+	}
+	if _, err := e.Add(ctx, opnsense.Values{"id": "192.0.2.1", "type": "stub"}); err != nil {
+		t.Errorf("an offered value is refused: %v", err)
+	}
+	if _, err := e.Add(ctx, opnsense.Values{"id": "192.0.2.2", "type": "nssa"}); err == nil {
+		t.Error("a value not offered is taken")
+	}
+}
+
 // TestInfoOverwritten: a field a write endpoint sets itself is marked
 // (Check refuses a value for it), one no endpoint sets is not.
 func TestInfoOverwritten(t *testing.T) {

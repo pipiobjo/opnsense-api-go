@@ -536,7 +536,7 @@ func (f *Firewall) validate(st *store, v map[string]string, creating bool, wrapp
 		case fl.Type == "BooleanField" && s != "0" && s != "1":
 			bad[key] = "Value should be a boolean (0,1)."
 		case fl.ReadShape == "select":
-			offered := f.offered(fl)
+			offered := f.offers(st, name, fl)
 			if offered == nil {
 				continue // nothing known to check against
 			}
@@ -553,7 +553,9 @@ func (f *Firewall) validate(st *store, v map[string]string, creating bool, wrapp
 // offered lists the keys a select field offers now: its static options
 // when the data says they are complete, the entries of the lists it
 // relates to, or the interfaces; nil if the fake does not know (options
-// the firewall decides at run time, as os-tor's log levels).
+// the firewall decides at run time, as os-tor's log levels). For the
+// select answer of a field whose values only the firewall knows
+// (certificates, configd actions) see sampled.
 func (f *Firewall) offered(fl *capability.Field) []string {
 	if len(fl.Options) > 0 && fl.StaticOptions() {
 		out := make([]string, 0, len(fl.Options))
@@ -581,6 +583,58 @@ func (f *Firewall) offered(fl *capability.Field) []string {
 	return nil
 }
 
+// offers: what field name of the resource offers now (offered), and for a
+// field whose values only the firewall decides, the sampled ones.
+func (f *Firewall) offers(st *store, name string, fl *capability.Field) []string {
+	if keys := f.offered(fl); keys != nil {
+		return keys
+	}
+	if fl.OfferedOnly() {
+		if keys := sampled(st, name); len(keys) > 0 {
+			return keys
+		}
+	}
+	return nil
+}
+
+// sampled: the values of field name in the contract test's samples of the
+// resource, which a real firewall offered and accepted; the fake offers
+// them where it knows no other (a certificate, a configd action).
+func sampled(st *store, name string) []string {
+	var out []string
+	for _, v := range st.res.Verified {
+		if v == nil || v.Sample == nil {
+			continue
+		}
+		raw, ok := samplePath(v.Sample, name)
+		s, isStr := raw.(string)
+		if !ok || !isStr || s == "" {
+			continue
+		}
+		fl := st.fields[name]
+		for _, k := range split(s, fl.Separator()) {
+			if !slices.Contains(out, k) {
+				out = append(out, k)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func samplePath(m map[string]any, path string) (any, bool) {
+	head, rest, nested := strings.Cut(path, ".")
+	v, ok := m[head]
+	if !ok || !nested {
+		return v, ok
+	}
+	sub, ok := v.(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	return samplePath(sub, rest)
+}
+
 // render turns stored values into a get answer: nested objects, select
 // fields as maps of every offered key with "selected".
 func (f *Firewall) render(st *store, v map[string]string) map[string]any {
@@ -596,7 +650,7 @@ func (f *Firewall) render(st *store, v map[string]string) map[string]any {
 			for _, k := range split(s, fl.Separator()) {
 				sel[k] = true
 			}
-			keys := f.offered(fl)
+			keys := f.offers(st, name, fl)
 			for k := range sel {
 				if !slices.Contains(keys, k) {
 					keys = append(keys, k)
