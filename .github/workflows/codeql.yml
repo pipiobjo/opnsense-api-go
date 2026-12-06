@@ -5,6 +5,12 @@
 # requests, and weekly for new queries. Findings appear under Security ->
 # Code scanning; the job does not fail on them (known vulnerabilities in
 # called code are govulncheck's job in ci.yml).
+#
+# A pull request opened by the job token (the spec pins, spec-update.yml)
+# starts no workflow, so spec-update.yml starts this one with its number:
+# the head of that pull request is analysed and the result reported to it,
+# as for any other pull request (OpenSSF Scorecard's SAST check counts the
+# pull requests whose head carries a code scanning result).
 name: codeql
 
 on:
@@ -14,11 +20,16 @@ on:
   schedule:
     - cron: "7 3 * * 2"
   workflow_dispatch:
+    inputs:
+      pr:
+        description: pull request number to analyse (empty - the dispatched ref)
+        required: false
+        default: ""
 
 permissions: {}
 
 concurrency:
-  group: codeql-${{ github.ref }}
+  group: codeql-${{ github.ref }}-${{ inputs.pr }}
   cancel-in-progress: true
 
 jobs:
@@ -28,10 +39,22 @@ jobs:
     permissions:
       contents: read
       security-events: write # upload the findings
+    env:
+      PR: ${{ inputs.pr }}
     steps:
+      - name: Pull request to analyse
+        id: pr
+        run: |
+          [[ "$PR" =~ ^[0-9]*$ ]] || { echo "::error::pr must be a pull request number: $PR"; exit 1; }
+          [ -z "$PR" ] || echo "ref=refs/pull/$PR/head" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ steps.pr.outputs.ref }}
+      - name: Commit analysed
+        id: head
+        if: steps.pr.outputs.ref != ''
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           minimum_release_age: 7d # only mise releases at least a week old
@@ -42,3 +65,5 @@ jobs:
       - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           category: /language:go
+          ref: ${{ steps.pr.outputs.ref }}
+          sha: ${{ steps.head.outputs.sha }}
