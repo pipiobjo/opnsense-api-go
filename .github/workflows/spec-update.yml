@@ -172,7 +172,13 @@ jobs:
           for pr in $(gh pr list -R "$GITHUB_REPOSITORY" --author app/dependabot --state open --json number -q '.[].number'); do
             read -r sha branch < <(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json headRefOid,headRefName -q '"\(.headRefOid) \(.headRefName)"')
             if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$sha" -q .behind_by)" != 0 ]; then
-              gh pr update-branch "$pr" -R "$GITHUB_REPOSITORY" --rebase
+              if ! gh pr update-branch "$pr" -R "$GITHUB_REPOSITORY" --rebase; then
+                # Dependabot closes a pull request when it replaces it (a push to
+                # main changed what the update covers; #13 -> #27, 2026-12-06)
+                [ "$(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json state -q .state)" != OPEN ] || exit 1
+                echo "#$pr was closed meanwhile; left alone"
+                continue
+              fi
               gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref "$branch"
               gh workflow run codeql.yml -R "$GITHUB_REPOSITORY" --ref main -f pr="$pr"
               echo "#$pr was behind main: rebased onto main, ci.yml and codeql.yml started" | tee -a "$GITHUB_STEP_SUMMARY"
