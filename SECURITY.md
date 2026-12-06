@@ -38,7 +38,7 @@ the digest-pinned `golang` image, isolated in rootless Podman. Dependabot
 alerts are on, and Dependabot proposes action updates monthly;
 `automerge.yml` merges one only after CI passed on exactly its commit.
 The test VM action and the watchdog script come from
-opnsense-api-spec at the
+[opnsense-api-spec](https://github.com/pipiobjo/opnsense-api-spec) at the
 one commit named in `tools/ci/spec-ref`; `spec-update.yml` moves that pin
 to the spec's `main` (which moves only after the spec's tests) through a
 branch that CI tests first.
