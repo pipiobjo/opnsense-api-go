@@ -522,11 +522,12 @@ func (f *Firewall) validate(st *store, v map[string]string, creating bool, wrapp
 	return bad
 }
 
-// offered lists the keys a select field offers now: its static options,
-// the entries of the lists it relates to, or the interfaces; nil if the
-// fake does not know.
+// offered lists the keys a select field offers now: its static options
+// when the data says they are complete, the entries of the lists it
+// relates to, or the interfaces; nil if the fake does not know (options
+// the firewall decides at run time, as os-tor's log levels).
 func (f *Firewall) offered(fl *capability.Field) []string {
-	if len(fl.Options) > 0 {
+	if len(fl.Options) > 0 && fl.StaticOptions() {
 		out := make([]string, 0, len(fl.Options))
 		for _, o := range fl.Options {
 			out = append(out, o.Value)

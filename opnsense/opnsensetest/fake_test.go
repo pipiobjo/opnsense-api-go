@@ -240,6 +240,53 @@ func TestFakeFailApply(t *testing.T) {
 	}
 }
 
+// TestFakeDynamicOptions: an option outside the static list is refused
+// only when the data says the list is complete; otherwise the firewall
+// decides at run time, and the fake accepts it.
+func TestFakeDynamicOptions(t *testing.T) {
+	areas := "quagga/ospfsettings#areas.area"
+	for _, dynamic := range []bool{false, true} {
+		data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dynamic {
+			for _, v := range data.Docs["os-frr"].Resources[areas].Fields["type"] {
+				v.Gaps = append(v.Gaps, capability.GapOptionsDynamic)
+			}
+		}
+		_, c := setup(t, opnsensetest.Config{Data: data})
+		var resp map[string]any
+		if err := c.Call(context.Background(), "POST", "/api/quagga/ospfsettings/addArea", map[string]any{"area": map[string]any{"id": "192.0.2.1", "type": "not-an-option"}}, &resp); err != nil {
+			t.Fatal(err)
+		}
+		if refused := resp["result"] == "failed"; refused == dynamic {
+			t.Errorf("options-dynamic %v: answer %v", dynamic, resp)
+		}
+	}
+}
+
+// TestInfoOverwritten: a field every write endpoint sets itself is marked,
+// one that only add sets is not.
+func TestInfoOverwritten(t *testing.T) {
+	for _, ops := range [][]string{{"add", "set"}, {"add"}} {
+		data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range data.Docs["os-frr"].Resources[neighbors].API {
+			for _, op := range ops {
+				a.Operations[op].Computed = append(a.Operations[op].Computed, "description")
+			}
+		}
+		_, c := setup(t, opnsensetest.Config{Data: data})
+		e, _ := c.Entries(neighbors)
+		if got, want := e.Info().Fields["description"].Overwritten, len(ops) == 2; got != want {
+			t.Errorf("computed by %v: Overwritten %v", ops, got)
+		}
+	}
+}
+
 // TestFakeAllPlugins: every plugin of the release's composition is
 // installed, at the version the data was built from.
 func TestFakeAllPlugins(t *testing.T) {

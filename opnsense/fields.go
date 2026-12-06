@@ -30,6 +30,10 @@ type FieldInfo struct {
 	RuntimeRequired bool
 	// ServerSet: the firewall sets the value itself; it cannot be written.
 	ServerSet bool
+	// Overwritten: every write endpoint of the resource sets this field
+	// itself (forced or computed, e.g. the type of a family of entries), so
+	// a value sent would be refused by Check. Only in Info, not in Schemas.
+	Overwritten bool
 	// WriteOnly: get returns it empty (passwords, API keys), so Get and
 	// Rows never have it and a change made elsewhere cannot be seen. From
 	// OPNsense 26.1.8 on a raw search answer contains the stored value (a
@@ -232,12 +236,31 @@ func (b *bound) info() Info {
 		runtime = in.Verified.RuntimeRequired
 	}
 	for name, f := range b.res.FieldsFor(b.frag) {
-		in.Fields[name] = fieldInfo(name, f, runtime, b.c.related)
+		fi := fieldInfo(name, f, runtime, b.c.related)
+		fi.Overwritten = b.overwritten(name)
+		in.Fields[name] = fi
 	}
 	if b.verified != nil && in.Verified != nil {
 		in.Verified.Sample = b.sample(b.verified.Sample)
 	}
 	return in
+}
+
+// overwritten: every write operation of the resource (add and set of an
+// entry list, set of settings) overwrites the field.
+func (b *bound) overwritten(name string) bool {
+	n := 0
+	for _, op := range []string{"add", "set"} {
+		o := b.api.Operations[op]
+		if o == nil {
+			continue
+		}
+		n++
+		if _, ok := o.Overwrites(name); !ok {
+			return false
+		}
+	}
+	return n > 0
 }
 
 // sample decodes a contract test sample (wire values by field path) as
