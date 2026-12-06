@@ -313,7 +313,7 @@ dropped silently.
 | Part | State |
 |---|---|
 | Transport, wire encodings, detection, resolver, value checks, settings, entry lists, toggle, apply, read-back | implemented; unit tests against a fake firewall built from recorded behaviour (each rule has a test that fails without it) |
-| Integration tests, newest release of each series with every plugin | every written entry list also checked through `Rows`, `Find` and existence after delete; each series must reach its floor (`test/integration/tested-floor.txt`). CI runs them on every push and pull request against the data pinned in `tools/ci/catalog-ref`, and on every new data state before that pin moves; the numbers of each run are in its summary. Details in [docs/testing.md](docs/testing.md) |
+| Integration tests, newest release of each series with every plugin | every written entry list also checked through `Rows`, `Find` and existence after delete; each series must reach its floor (`test/integration/tested-floor.txt`). CI runs them on the newest series on every push, pull request and new data state before that pin moves, against the data pinned in `tools/ci/catalog-ref`, and on every series weekly and before a release; the numbers of each run are in its summary. Details in [docs/testing.md](docs/testing.md) |
 | Typed Go structs per plugin | not planned |
 
 Supported: OPNsense 25.7 and newer, core and official plugins, as far as the

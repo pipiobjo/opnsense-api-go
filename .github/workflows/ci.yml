@@ -9,7 +9,8 @@
 #   data         the capability data pinned in tools/ci/catalog-ref
 #                (tools/ci/catalog.sh: checksums, attestation, data_id), its
 #                format keys against the client's model, and the test matrix:
-#                newest verified release of each series
+#                the newest verified release of the newest series; of each
+#                series in the weekly run and before a release (full)
 #   integration  per series: throwaway OPNsense VM on 127.0.0.1 with every
 #                plugin (the test VM action of opnsense-api-spec at the commit
 #                in tools/ci/spec-ref), then the integration tests
@@ -19,7 +20,8 @@
 #   plugins      plugins that did not install on any VM: a warning, except
 #                on a spec-pin branch, where data is tested only with every
 #                plugin installed (spec-update.yml merges only a green pin)
-# No schedule, no secrets, nothing published (ADR 0002).
+# Weekly the full matrix on main; watchdog.yml watches that run. No
+# secrets, nothing published (ADR 0002).
 name: ci
 
 on:
@@ -28,8 +30,19 @@ on:
   pull_request:
   # spec-update.yml starts it on a spec-pin/... branch
   workflow_dispatch:
+    inputs:
+      full:
+        description: integration tests on every series, not only the newest
+        type: boolean
+        default: false
   # release.yml runs the whole suite before a release
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
+  schedule:
+    - cron: "23 4 * * 1"
 
 permissions:
   contents: read
@@ -129,9 +142,15 @@ jobs:
           minimum_release_age: 7d # only mise releases at least a week old
       - name: Capability data (tools/ci/catalog-ref)
         id: data
+        env:
+          FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
         run: |
           matrix=$(tools/ci/catalog.sh catalog | tail -n 1)
           jq -e 'length > 0' <<<"$matrix" >/dev/null
+          if [ "$FULL" != true ]; then
+            # one series per pin and push; every series weekly and before a release
+            matrix=$(jq -c '[sort_by(.series | split(".") | map(tonumber)) | last]' <<<"$matrix")
+          fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "### Integration matrix" >> "$GITHUB_STEP_SUMMARY"
           jq -r '.[] | "- \(.release)"' <<<"$matrix" >> "$GITHUB_STEP_SUMMARY"

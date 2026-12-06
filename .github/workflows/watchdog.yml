@@ -3,7 +3,8 @@
 #
 # The one signal to a person (ADR 0002): daily, opens one issue labelled
 # "needs-you" when spec-update.yml, or the spec repository's pipeline.yml
-# or watchdog.yml, has not succeeded for 7 days or is disabled, edits it
+# or watchdog.yml, has not succeeded for 7 days or is disabled, or the
+# weekly full run of ci.yml for 15 days (two weeks in a row), edits it
 # while that lasts and closes it when it is over. The spec's watchdog
 # watches this repository's spec-update.yml and watchdog.yml in turn. Uses
 # the same script as opnsense-api-spec (tools/ci/alerts.sh), at the commit
@@ -54,5 +55,5 @@ jobs:
           # days without activity, and a broken watchdog notifies nobody:
           # each repository of the project watches the others (read-only).
           # A copy sets the repository variable WD_WATCH (docs/development.md)
-          WD_WATCH: ${{ vars.WD_WATCH || (github.repository == 'pipiobjo/opnsense-api-go' && 'pipiobjo/opnsense-api-spec:pipeline.yml pipiobjo/opnsense-api-spec:watchdog.yml' || '') }}
+          WD_WATCH: ${{ vars.WD_WATCH || (github.repository == 'pipiobjo/opnsense-api-go' && 'pipiobjo/opnsense-api-spec:pipeline.yml pipiobjo/opnsense-api-spec:watchdog.yml pipiobjo/opnsense-api-go:ci.yml:360' || '') }}
         run: spec/tools/ci/alerts.sh check

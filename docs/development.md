@@ -76,8 +76,8 @@ failed jobs once when it did not pass, deletes the branch after a second
 failure, and removes a pin branch (and its pull request) that a newer
 `main` left behind. To move a pin by hand, run
 `tools/ci/spec-ref.sh set <sha>` or `tools/ci/catalog-ref.sh set
-catalog-v1-<data_id>`, run the integration tests on all three series
-(CONTRIBUTING.md), and push.
+catalog-v1-<data_id>`, run the integration tests on the newest series
+(CONTRIBUTING.md), and push; the weekly run covers the others.
 
 ## Tolerance files
 

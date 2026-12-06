@@ -10,7 +10,8 @@
 #                        (catalog-v1-<data_id>, tools/ci/catalog-ref.sh)
 # When either is behind, the job pin commits the new pins to a branch
 # spec-pin/..., starts ci.yml there (the whole suite against the new data:
-# unit tests, then every series on a VM with every plugin) and opens a
+# unit tests, then the newest series on a VM with every plugin; the
+# weekly run of ci.yml tests every series) and opens a
 # pull request with auto-merge (and starts CodeQL for it, codeql.yml:
 # a pull request opened by the job token starts no workflow itself): GitHub rebases it onto main once "ci
 # passed" is green on it (ruleset "main: tested"); the next run deletes
