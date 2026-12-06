@@ -185,6 +185,17 @@ func TestWriteVerified(t *testing.T) {
 	if !st.Info().WriteVerified() {
 		t.Error("settings changed and restored are write-verified")
 	}
+	// format 1 lists of values (spec docs/capabilities.md): a step this
+	// client does not know is ignored, a status it does not know is no pass
+	res["quagga/ospfsettings"].Verified[frag].Steps = []string{"set", "read-back", "x-future-step", "restore", "read-back-restore"}
+	if !st.Info().WriteVerified() {
+		t.Error("an unknown step changed the level")
+	}
+	res["quagga/ospfsettings"].Verified[frag].Write = "x-future-status"
+	if st.Info().WriteVerified() {
+		t.Error("an unknown write status counted as a pass")
+	}
+	res["quagga/ospfsettings"].Verified[frag].Write = VerifyOK
 	v := res[neighbors].Verified[frag]
 	v.Write = capability.StatusSkipped
 	if n.Info().WriteVerified() || n.Info().VerifiedOn() != tested {
