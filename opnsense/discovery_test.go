@@ -126,3 +126,31 @@ func TestSchemas(t *testing.T) {
 		t.Error("data that fails Check must be refused")
 	}
 }
+
+// TestRelationResource: a relation field names the resource of the list it
+// points to (model class compared as PHP does, in any case with dots), so
+// a consumer can create the entry it needs first.
+func TestRelationResource(t *testing.T) {
+	s, err := capability.Load(os.DirFS("capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := Schemas(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range list {
+		if x.ID != "quagga/ospfsettings#networks.network" {
+			continue
+		}
+		rel := x.Fields["area"].Relations
+		if len(rel) != 1 || rel[0].Resource != "quagga/ospfsettings#areas.area" {
+			t.Errorf("area: %+v", rel)
+		}
+		if r := x.Fields["linkedPrefixlistIn"].Relations; len(r) != 1 || r[0].Resource != "quagga/ospfsettings#prefixlists.prefixlist" {
+			t.Errorf("prefix list: %+v", r)
+		}
+		return
+	}
+	t.Fatal("networks not in the data")
+}

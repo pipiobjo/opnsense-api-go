@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -236,6 +237,24 @@ func TestFakeFailApply(t *testing.T) {
 	fail = false
 	if err := e.Apply(ctx); err != nil || fw.Applied(ea.Endpoint) != 1 {
 		t.Errorf("later activation: %v, applied %d", err, fw.Applied(ea.Endpoint))
+	}
+}
+
+// TestInfoSample: the write test's sample reaches a consumer typed as Get
+// returns values, empty ones left out, and it is accepted on write.
+func TestInfoSample(t *testing.T) {
+	_, c := setup(t, opnsensetest.Config{})
+	e, _ := c.Entries(neighbors)
+	in := e.Info()
+	if in.Verified == nil {
+		t.Fatal("no verification")
+	}
+	want := opnsense.Values{"address": "192.0.2.10", "description": "contracttest1", "enabled": true}
+	if !reflect.DeepEqual(in.Verified.Sample, want) {
+		t.Errorf("sample %#v, want %#v", in.Verified.Sample, want)
+	}
+	if _, err := e.Add(context.Background(), in.Verified.Sample); err != nil {
+		t.Errorf("the sample is not accepted: %v", err)
 	}
 }
 

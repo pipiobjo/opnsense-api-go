@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/pipiobjo/opnsense-api-go/opnsense/capability"
 )
@@ -82,8 +83,43 @@ type Option struct{ Value, Label, Group string }
 
 // Relation names an entry list a relation field points to: its model
 // (Source, e.g. "OPNsense.Firewall.Alias") and the path of its entries
-// (Items).
-type Relation struct{ Source, Items string }
+// (Items), and the resource of that list in the data (Resource, e.g.
+// "firewall/alias#aliases.alias"; "" when no resource or several
+// resources serve it).
+type Relation struct{ Source, Items, Resource string }
+
+// relatedResources maps "<model class>#<items>" (class in lower case with
+// backslashes, as PHP compares class names) to the one entry resource of
+// the data that serves that list.
+func relatedResources(data *capability.Set) map[string]string {
+	seen := map[string][]string{}
+	for _, d := range data.Docs {
+		for id, r := range d.Resources {
+			_, item, ok := strings.Cut(id, "#")
+			if !ok || r.Kind != "entries" {
+				continue
+			}
+			item, _, _ = strings.Cut(item, "@")
+			for _, a := range r.API {
+				k := relationKey(a.Model, item)
+				if !slices.Contains(seen[k], id) {
+					seen[k] = append(seen[k], id)
+				}
+			}
+		}
+	}
+	out := map[string]string{}
+	for k, ids := range seen {
+		if len(ids) == 1 {
+			out[k] = ids[0]
+		}
+	}
+	return out
+}
+
+func relationKey(class, items string) string {
+	return strings.ToLower(strings.ReplaceAll(class, ".", `\`)) + "#" + items
+}
 
 // VerifyStatus is a result of the contract test (Verification.Read and
 // Write). Only VerifyOK is a pass.
@@ -120,6 +156,11 @@ type Verification struct {
 	// is that of Release, whose description of the resource is identical
 	// (same series).
 	SameDefinition bool
+	// Sample: the values the write test sent (entries), as Get returns
+	// them, empty ones left out. A relation field holds the ID of an entry
+	// the test created first and deleted afterwards: a consumer that builds
+	// an object from the sample creates its own entry there (Relations).
+	Sample Values
 }
 
 // Info describes a resource in the firewall's version.
@@ -191,13 +232,40 @@ func (b *bound) info() Info {
 		runtime = in.Verified.RuntimeRequired
 	}
 	for name, f := range b.res.FieldsFor(b.frag) {
-		in.Fields[name] = fieldInfo(name, f, runtime)
+		in.Fields[name] = fieldInfo(name, f, runtime, b.c.related)
+	}
+	if b.verified != nil && in.Verified != nil {
+		in.Verified.Sample = b.sample(b.verified.Sample)
 	}
 	return in
 }
 
+// sample decodes a contract test sample (wire values by field path) as
+// Get does, write-only fields included; a value that does not decode is
+// left out.
+func (b *bound) sample(raw map[string]any) Values {
+	if raw == nil {
+		return nil
+	}
+	out := Values{}
+	for name, f := range b.res.FieldsFor(b.frag) {
+		v, ok := lookup(raw, name)
+		if !ok || v == nil {
+			continue
+		}
+		s, err := f.Wire(v)
+		if err != nil || s == "" {
+			continue
+		}
+		if x, err := f.Decode(s); err == nil {
+			out[name] = x
+		}
+	}
+	return out
+}
+
 // fieldInfo describes one field variant, as copies.
-func fieldInfo(name string, f *capability.Field, runtime []string) FieldInfo {
+func fieldInfo(name string, f *capability.Field, runtime []string, related map[string]string) FieldInfo {
 	c := f.Clone()
 	fi := FieldInfo{Name: name, Type: c.Type, Kind: c.Kind(), Multiple: c.Multiple,
 		Required: c.Required, RuntimeRequired: slices.Contains(runtime, name),
@@ -214,7 +282,7 @@ func fieldInfo(name string, f *capability.Field, runtime []string) FieldInfo {
 		fi.Options = append(fi.Options, Option{Value: o.Value, Label: o.Label, Group: o.Group})
 	}
 	for _, r := range c.Relations {
-		fi.Relations = append(fi.Relations, Relation{Source: r.Source, Items: r.Items})
+		fi.Relations = append(fi.Relations, Relation{Source: r.Source, Items: r.Items, Resource: related[relationKey(r.Source, r.Items)]})
 	}
 	return fi
 }

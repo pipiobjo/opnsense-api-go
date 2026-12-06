@@ -129,6 +129,7 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 			}
 		}
 	}
+	related := relatedResources(data)
 	out := make([]Schema, 0, len(byID))
 	for id, s := range byID {
 		for name, vs := range vars[id] {
@@ -139,7 +140,7 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 					newest = x
 				}
 			}
-			fi := fieldInfo(name, newest.f, nil)
+			fi := fieldInfo(name, newest.f, nil, related)
 			var distinct []Variant
 			for _, x := range vs {
 				fi.Secret = fi.Secret || x.f.Secret(name)

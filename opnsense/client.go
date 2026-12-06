@@ -179,6 +179,7 @@ type Client struct {
 	locks      map[string]chan struct{} // per model class, and per apply endpoint ("apply:<path>")
 	getDecides map[string]bool          // entry list -> its get answers an unknown ID with [] (bound.getDecides)
 	listed     map[string]listedIDs     // entry list -> IDs of its last search (bound.exists)
+	related    map[string]string        // relation key -> resource (relatedResources)
 
 	pluginsUnknown bool // the key may not read the plugin list
 }
@@ -237,7 +238,7 @@ func New(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	c := &Client{cfg: cfg, t: t, data: data, owns: map[string][]string{},
 		pending: map[string]uint64{}, locks: map[string]chan struct{}{}, getDecides: map[string]bool{},
-		listed: map[string]listedIDs{}}
+		listed: map[string]listedIDs{}, related: relatedResources(data)}
 	for pkg, d := range data.Docs {
 		for id := range d.Resources {
 			c.owns[id] = append(c.owns[id], pkg)

@@ -20,11 +20,11 @@ import (
 func TestFieldInfoInvalidDefault(t *testing.T) {
 	d := "udp"
 	f := &capability.Field{Type: "OptionField", Base: "BaseListField", Default: &d, Options: []capability.Option{{Value: "udp4"}}}
-	if fi := fieldInfo("transport", f, nil); fi.Default == nil || *fi.Default != "udp" {
+	if fi := fieldInfo("transport", f, nil, nil); fi.Default == nil || *fi.Default != "udp" {
 		t.Fatalf("valid default dropped: %+v", fi.Default)
 	}
 	f.Gaps = []string{capability.GapInvalidDefault}
-	fi := fieldInfo("transport", f, nil)
+	fi := fieldInfo("transport", f, nil, nil)
 	if fi.Default != nil {
 		t.Errorf("Default = %q, want nil for an invalid default", *fi.Default)
 	}
@@ -233,19 +233,19 @@ func TestWriteVerified(t *testing.T) {
 // value with reach FieldInfo, and whether a list keeps its order.
 func TestFieldInfoCase(t *testing.T) {
 	f := &capability.Field{Type: "TextField", Base: "TextField", Limits: &capability.Limits{Case: capability.CaseLower}}
-	if fi := fieldInfo("size", f, nil); fi.Case != capability.CaseLower {
+	if fi := fieldInfo("size", f, nil, nil); fi.Case != capability.CaseLower {
 		t.Errorf("Case = %q", fi.Case)
 	}
-	if fi := fieldInfo("size", &capability.Field{Type: "TextField"}, nil); fi.Case != "" {
+	if fi := fieldInfo("size", &capability.Field{Type: "TextField"}, nil, nil); fi.Case != "" {
 		t.Errorf("Case without limits = %q", fi.Case)
 	}
 	n := &capability.Field{Type: "NetworkField", Base: "BaseSetField", Multiple: true,
 		List: &capability.List{Separator: ",", Ordered: true}, Limits: &capability.Limits{Write: capability.WriteLowerTrim}}
-	if fi := fieldInfo("dns", n, nil); fi.Write != capability.WriteLowerTrim || !fi.Ordered || fi.CustomWrite {
+	if fi := fieldInfo("dns", n, nil, nil); fi.Write != capability.WriteLowerTrim || !fi.Ordered || fi.CustomWrite {
 		t.Errorf("Write %q, Ordered %v, CustomWrite %v", fi.Write, fi.Ordered, fi.CustomWrite)
 	}
 	n.List.Ordered = false
-	if fi := fieldInfo("dns", n, nil); fi.Ordered {
+	if fi := fieldInfo("dns", n, nil, nil); fi.Ordered {
 		t.Error("a list whose order the firewall does not keep is ordered")
 	}
 }
