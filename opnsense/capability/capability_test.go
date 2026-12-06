@@ -296,6 +296,62 @@ func TestCheckFindsBrokenReferences(t *testing.T) {
 	}
 }
 
+// Claim (SECURITY.md, requirement Q2): the data cannot make the client
+// send a request outside the resource's own controller. Operation paths are
+// /api/<module>/<controller>/<command> of the resource's identifier with a
+// command that fits the operation; apply endpoints are the module's service
+// or the resource's controller, reconfigure or apply.
+func TestCheckRefusesForeignPaths(t *testing.T) {
+	set := func(id string, a *API) *Set {
+		return &Set{Catalog: &Catalog{}, Docs: map[string]*Doc{
+			CorePackage: {Fragments: map[string]FragmentInfo{}},
+			"os-x":      {Resources: map[string]*Resource{id: {Kind: "entries", API: []*API{a}}}},
+		}}
+	}
+	ops := func(kv ...string) map[string]*Operation {
+		m := map[string]*Operation{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = &Operation{Path: kv[i+1]}
+		}
+		return m
+	}
+	const id = "unbound/settings#hosts.host"
+	good := []struct {
+		id string
+		a  *API
+	}{
+		{id, &API{Apply: "/api/unbound/service/reconfigure", Operations: ops(
+			"search", "/api/unbound/settings/searchHostOverride", "get", "/api/unbound/settings/getHostOverride",
+			"add", "/api/unbound/settings/addHostOverride", "set", "/api/unbound/settings/setHostOverride",
+			"del", "/api/unbound/settings/delHostOverride", "toggle", "/api/unbound/settings/toggleHostOverride")}},
+		{"acmeclient/accounts#accounts.account", &API{Apply: "/api/acmeclient/accounts/apply", Operations: ops("set", "/api/acmeclient/accounts/update")}},
+		{"kea/dhcpv4@v4", &API{Operations: ops("x-future", "/api/kea/dhcpv4/anything")}},
+	}
+	for _, g := range good {
+		if err := set(g.id, g.a).Check(); err != nil {
+			t.Errorf("%s: refused: %v", g.id, err)
+		}
+	}
+	bad := map[string]*API{
+		"another module":               {Operations: ops("add", "/api/core/firmware/poweroff")},
+		"another controller":           {Operations: ops("add", "/api/unbound/service/addHostOverride")},
+		"command of another operation": {Operations: ops("add", "/api/unbound/settings/delHostOverride")},
+		"extra segment":                {Operations: ops("get", "/api/unbound/settings/getHostOverride/x")},
+		"not under /api/":              {Operations: ops("get", "/unbound/settings/getHostOverride")},
+		"apply in another module":      {Apply: "/api/core/service/reconfigure", Operations: ops()},
+		"apply in another controller":  {Apply: "/api/unbound/other/reconfigure", Operations: ops()},
+		"apply with another command":   {Apply: "/api/unbound/service/restart", Operations: ops()},
+	}
+	for name, a := range bad {
+		if err := set(id, a).Check(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if err := set("unbound", &API{Operations: ops("get", "/api/unbound/x/get")}).Check(); err == nil {
+		t.Error("identifier without controller: accepted")
+	}
+}
+
 func TestCheckNullEntriesWithoutPanic(t *testing.T) {
 	core := &Doc{Fragments: map[string]FragmentInfo{}}
 	cases := map[string]*Set{

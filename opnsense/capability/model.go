@@ -17,6 +17,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -620,11 +621,66 @@ func (c *Catalog) series(name string) []coreRef {
 	return c.coresBy[name]
 }
 
+// opCommands lists, per operation the client sends, the commands its path
+// may end in (the command starts with one of them); acmeclient names its
+// set command "update". An operation name not listed is never sent.
+var opCommands = map[string][]string{
+	"search": {"search"}, "get": {"get"}, "add": {"add"},
+	"set": {"set", "update"}, "del": {"del"}, "toggle": {"toggle"},
+}
+
+var (
+	segment = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+	applyRe = regexp.MustCompile(`^/api/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)/(reconfigure|apply)$`)
+)
+
+// checkPaths holds the paths of a resource to the shape of an OPNsense MVC
+// resource, because the data decides which requests are sent with the
+// user's API key: every operation is /api/<module>/<controller>/<command>
+// with the module and controller of the resource's identifier and a
+// command that fits the operation, and the apply endpoint is
+// /api/<module>/service|<controller>/reconfigure|apply. Data that names
+// any other path (for example /api/core/firmware/poweroff as an "add") is
+// refused as a whole.
+func checkPaths(id string, a *API) []error {
+	var errs []error
+	base, _, _ := strings.Cut(id, "#")
+	base, _, _ = strings.Cut(base, "@")
+	module, controller, _ := strings.Cut(base, "/")
+	if !segment.MatchString(module) || !segment.MatchString(controller) {
+		return []error{fmt.Errorf("identifier is not <module>/<controller>")}
+	}
+	prefix := "/api/" + module + "/" + controller + "/"
+	for op, o := range a.Operations {
+		if o == nil {
+			errs = append(errs, fmt.Errorf("operation %s is null", op))
+			continue
+		}
+		cmd, ok := strings.CutPrefix(o.Path, prefix)
+		if !ok || !segment.MatchString(cmd) {
+			errs = append(errs, fmt.Errorf("operation %s: path %q is not %s<command>", op, o.Path, prefix))
+			continue
+		}
+		if allowed, known := opCommands[op]; known && !slices.ContainsFunc(allowed, func(c string) bool {
+			return strings.HasPrefix(strings.ToLower(cmd), c)
+		}) {
+			errs = append(errs, fmt.Errorf("operation %s: command %q does not fit the operation", op, cmd))
+		}
+	}
+	if a.Apply != "" {
+		m := applyRe.FindStringSubmatch(a.Apply)
+		if m == nil || m[1] != module || (m[2] != "service" && m[2] != controller) {
+			errs = append(errs, fmt.Errorf("apply endpoint %q is not /api/%s/service|%s/reconfigure|apply", a.Apply, module, controller))
+		}
+	}
+	return errs
+}
+
 // Check verifies the structure and the references inside the set, so that
 // nothing later has to guard against missing parts: a catalog and a core
 // document exist; every selection, resource and variant names known
 // fragments; every fragment of a resource is covered by exactly one API
-// variant; operations have /api/ paths; no entry is null.
+// variant; paths have the shape of checkPaths; no entry is null.
 func (s *Set) Check() error {
 	if s == nil || s.Catalog == nil {
 		return errors.New("capability: no catalog")
@@ -664,10 +720,8 @@ func (s *Set) Check() error {
 					add("%s %s: null api variant %d", name, id, i)
 					continue
 				}
-				for op, o := range a.Operations {
-					if o == nil || !strings.HasPrefix(o.Path, "/api/") {
-						add("%s %s: operation %s has no /api/ path", name, id, op)
-					}
+				for _, err := range checkPaths(id, a) {
+					add("%s %s: %v", name, id, err)
 				}
 			}
 			for f, variants := range r.Fields {
