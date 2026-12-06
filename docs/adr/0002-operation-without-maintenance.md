@@ -76,7 +76,13 @@ back every write.
    earlier design (fast-forward from a `workflow_run`) was not documented
    for Dependabot runs and never proven. A Dependabot pull request behind
    `main` is asked to rebase by `spec-update.yml`; one still open after 14
-   days turns it red, so the watchdog reports it.
+   days turns it red, so the watchdog reports it. Amended 2026-12-06: the
+   ruleset no longer requires the branch to be up to date, so a pull
+   request merges once its own run passed, and the rebase step is gone.
+   The strict rule had caused a rebase and a 90-minute run for every
+   update that main had moved past; the price is that `main` can hold a
+   combination of two changes that were tested apart, which the next push
+   to `main` tests.
 6. **One pin on the spec repository, kept current without a person**
    (added 2026-11-18). The test VM action and the watchdog script come
    from opnsense-api-spec at the commit in `tools/ci/spec-ref`

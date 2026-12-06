@@ -10,7 +10,7 @@ Why the automation looks as it does:
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | push to `main`, pull request, started by `spec-update.yml`, called by `release.yml` | unit tests (two Go releases, race detector, fuzz seeds, mutant table, coverage, SBOM, govulncheck); the data pinned in `tools/ci/catalog-ref`; integration tests on a throwaway VM per series; the required check `ci passed` |
-| `spec-update.yml` | daily | moves `tools/ci/spec-ref` and `tools/ci/catalog-ref` through a tested branch `spec-pin/...`; rebases Dependabot pull requests behind `main` and starts `ci.yml` and `codeql.yml` for them (Dependabot refuses "@dependabot rebase" from the job token) |
+| `spec-update.yml` | daily | moves `tools/ci/spec-ref` and `tools/ci/catalog-ref` through a tested branch `spec-pin/...`; fails when a Dependabot pull request has been open for 14 days |
 | `automerge.yml` | Dependabot pull request | turns on GitHub's auto-merge (rebase) |
 | `watchdog.yml` | daily | the one `needs-you` issue (the spec repository's `tools/ci/alerts.sh`) |
 | `scorecard.yml` | weekly, after a change of branch protection | publishes the OpenSSF Scorecard result (the README badge) and keeps one public issue labelled `scorecard` per check below 10, opened, edited and closed by the workflow (the spec repository's `tools/ci/scorecard.sh`; never a `needs-you` issue); the assessment each issue shows (done, accepted, resolves by itself): `.github/scorecard-notes.json` |
@@ -41,7 +41,8 @@ use your own copy of the spec as well, change the repository name in
 4. Rulesets, as in this repository:
    - "main: no force push, no deletion" on the default branch;
    - "main: tested" on the default branch: required status check
-     `ci passed` from GitHub Actions, branches must be up to date. This
+     `ci passed` from GitHub Actions; branches need not be up to date
+     (a pull request behind `main` merges once its own run passed). This
      repository lets the admin role bypass it (ADR 0002, "What 'main is
      what was tested' means"); leave the bypass out if every change should
      go through a pull request;

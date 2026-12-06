@@ -33,5 +33,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PR_URL: ${{ github.event.pull_request.html_url }}
     steps:
-      # rebase: linear history; main gets the tested tree, as new commits
+      # rebase: linear history. The update's commits passed ci.yml; main may
+      # have moved since (the ruleset does not require "up to date", decision
+      # of 2026-12-06), and the next push to main tests the result
       - run: gh pr merge --auto --rebase "$PR_URL"
