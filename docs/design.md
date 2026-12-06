@@ -109,9 +109,10 @@ removed.
 1. **Nothing is sent that the resolved version does not have.** OPNsense
    answers `"saved"` for unknown keys, nested ones included, and ignores
    them.
-2. **Every `Add` and `Set` is read back and compared**, lists as sets.
-   This also covers versions the data has only assumed. A difference is
-   always an error; where the data explains it (`custom-write` on the
+2. **Every `Add` and `Set` is read back and compared** with the value as
+   the data says the firewall stores it (`limits.write`, `limits.case`),
+   lists as sets unless ordered. This also covers versions the data has
+   only assumed. A difference is always an error; where the data explains it (`custom-write` on the
    field, `custom-save` on the resource) the error says so. Example: an
    interface assignment drops `dhcp6_request_dns` unless the IPv6 type is
    DHCPv6, because OPNsense stores interface entries through its own

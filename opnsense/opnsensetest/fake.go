@@ -8,7 +8,9 @@
 // do. It needs no VM and no network.
 //
 // What it does like OPNsense (recorded on test VMs, see
-// docs/testing.md): values are strings on the wire; option and relation
+// docs/testing.md): values are strings on the wire; a value is stored
+// converted as the data describes the field's class (limits.write,
+// limits.case: capability.Field.Stored); option and relation
 // fields read as selection maps listing every offered key; unknown keys
 // in a write are ignored; an unknown UUID reads as []; set with an unknown
 // UUID creates the entry; write-only fields read as ""; fields the
@@ -51,9 +53,10 @@ type Config struct {
 	Plugins map[string]string // installed plugins and versions
 	// Interfaces offered by interface fields; default lan, wan, opt1.
 	Interfaces []string
-	// Normalize, if set, is applied to every value written: what the
-	// firewall stores instead (simulates a field type that converts
-	// values, e.g. lower-casing a MAC address). Return s to keep it.
+	// Normalize, if set, is applied to every value written, after the
+	// conversion the data describes: what the firewall stores instead
+	// (simulates a field type that converts values in a way the data does
+	// not describe). Return s to keep it.
 	Normalize func(resource, field, s string) string
 	// Drop, if set and true for a field, makes writes of it answer
 	// "saved" without storing it.
@@ -392,6 +395,7 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			if f.cfg.Drop != nil && f.cfg.Drop(st.id, k) {
 				continue
 			}
+			v = fl.Stored(v) // as the data says the field's class converts it
 			if f.cfg.Normalize != nil {
 				v = f.cfg.Normalize(st.id, k, v)
 			}

@@ -299,3 +299,32 @@ func TestStoredCase(t *testing.T) {
 		t.Errorf("no case: %q", got)
 	}
 }
+
+// TestStoredWrite: the write conversions of the data (ADR 0022 of the
+// spec) as PHP's trim and strtolower make them, before the case; a
+// conversion this client does not know makes the field CustomWrite.
+func TestStoredWrite(t *testing.T) {
+	port := &Field{Limits: &Limits{Write: WritePort, Format: &ValueFormat{Kind: "port", Any: true, Services: []string{"http", "https"}}}}
+	for _, c := range []struct {
+		f       *Field
+		in, out string
+	}{
+		{&Field{Limits: &Limits{Write: WriteTrim}}, " \t\n\r\x00\x0Bhost-1 \n", "host-1"},
+		{&Field{Limits: &Limits{Write: WriteTrim}}, "Host 1", "Host 1"},
+		{&Field{Limits: &Limits{Write: WriteLowerTrim}}, " FE80::1/64 ", "fe80::1/64"},
+		{&Field{Limits: &Limits{Write: WriteLowerTrim}}, "ÄB", "Äb"},
+		{&Field{Limits: &Limits{Write: WriteTrim, Case: CaseUpper}}, " ab ", "AB"},
+		{port, " HTTPS ", "https"},
+		{port, " Any", "any"},
+		{port, " 443 ", " 443 "},
+		{port, "HTTP,HTTPS", "HTTP,HTTPS"},
+		{&Field{Limits: &Limits{Write: "future"}}, " A ", " A "},
+	} {
+		if got := c.f.Stored(c.in); got != c.out {
+			t.Errorf("%s %q: %q, want %q", c.f.Limits.Write, c.in, got, c.out)
+		}
+	}
+	if port.CustomWrite() || !(&Field{Limits: &Limits{Write: "future"}}).CustomWrite() || !(&Field{Gaps: []string{GapCustomWrite}}).CustomWrite() {
+		t.Error("CustomWrite: only an unknown conversion or the gap")
+	}
+}

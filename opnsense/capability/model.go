@@ -266,12 +266,24 @@ type Limits struct {
 	// written in another case reads back changed (the data's ADR 0020).
 	// Field.Stored gives the value as stored.
 	Case string `json:"case,omitempty"`
+	// Write: how the field's class converts a value written through the
+	// API before it is stored and checked (WriteTrim, WriteLowerTrim,
+	// WritePort; the data's ADR 0022). Field.Stored applies it. A value
+	// this client does not know makes the field CustomWrite.
+	Write string `json:"write,omitempty"`
 }
 
 // Limits.Case values
 const (
 	CaseLower = "lower"
 	CaseUpper = "upper"
+)
+
+// Limits.Write values
+const (
+	WriteTrim      = "trim"       // spaces, tabs, line breaks, NUL, vertical tabs around the value removed (PHP trim)
+	WriteLowerTrim = "lower-trim" // ASCII letters in lower case, then trimmed
+	WritePort      = "port"       // lower case and trimmed when that gives "any" or a service name (Format.Services)
 )
 
 // ValueFormat is the form of value a field class accepts (formats.go checks

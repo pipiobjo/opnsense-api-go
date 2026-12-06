@@ -229,8 +229,8 @@ func TestWriteVerified(t *testing.T) {
 	}
 }
 
-// TestFieldInfoCase: the case the firewall stores a value in reaches
-// FieldInfo, so a consumer compares read values in it.
+// TestFieldInfoCase: the case and the conversion the firewall stores a
+// value with reach FieldInfo, and whether a list keeps its order.
 func TestFieldInfoCase(t *testing.T) {
 	f := &capability.Field{Type: "TextField", Base: "TextField", Limits: &capability.Limits{Case: capability.CaseLower}}
 	if fi := fieldInfo("size", f, nil); fi.Case != capability.CaseLower {
@@ -238,5 +238,14 @@ func TestFieldInfoCase(t *testing.T) {
 	}
 	if fi := fieldInfo("size", &capability.Field{Type: "TextField"}, nil); fi.Case != "" {
 		t.Errorf("Case without limits = %q", fi.Case)
+	}
+	n := &capability.Field{Type: "NetworkField", Base: "BaseSetField", Multiple: true,
+		List: &capability.List{Separator: ",", Ordered: true}, Limits: &capability.Limits{Write: capability.WriteLowerTrim}}
+	if fi := fieldInfo("dns", n, nil); fi.Write != capability.WriteLowerTrim || !fi.Ordered || fi.CustomWrite {
+		t.Errorf("Write %q, Ordered %v, CustomWrite %v", fi.Write, fi.Ordered, fi.CustomWrite)
+	}
+	n.List.Ordered = false
+	if fi := fieldInfo("dns", n, nil); fi.Ordered {
+		t.Error("a list whose order the firewall does not keep is ordered")
 	}
 }

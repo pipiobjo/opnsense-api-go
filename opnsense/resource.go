@@ -1051,7 +1051,7 @@ func (b *bound) readBack(ctx context.Context, id string, sent map[string]string,
 				ok = false
 			}
 		}
-		if !ok || !f.SameWire(sent[name], got) {
+		if !ok || !f.SameWire(f.Stored(sent[name]), got) {
 			d := FieldDiff{Field: name, Sent: sent[name], Got: got}
 			switch {
 			case f.CustomWrite():

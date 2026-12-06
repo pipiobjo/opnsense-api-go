@@ -41,9 +41,18 @@ type FieldInfo struct {
 	Secret bool
 	// Volatile: not stored; it cannot be managed.
 	Volatile bool
-	// CustomWrite: the field's type converts values on write, so a value
-	// may read back in another form.
+	// CustomWrite: the field's type converts values on write in a way the
+	// data does not describe, so a value may read back in another form.
+	// Conversions the data describes (Write, Case) never count as a
+	// difference on read-back.
 	CustomWrite bool
+	// Write: how the firewall converts a value before storing it: "trim",
+	// "lower-trim", "port" (capability.WriteTrim and the like), or "".
+	Write string
+	// Ordered: a list field whose element order the firewall keeps; a
+	// read returns the elements in the order written. Model it as an
+	// ordered list; any other list field as a set.
+	Ordered bool
 	// Default: the value a new entry gets, nil if none; also nil when the
 	// model's default is not a valid value (gap invalid-default in Gaps),
 	// because the firewall refuses to save it.
@@ -195,8 +204,9 @@ func fieldInfo(name string, f *capability.Field, runtime []string) FieldInfo {
 		ServerSet: c.ServerSet, WriteOnly: c.WriteOnly, Secret: c.Secret(name), Volatile: c.Volatile, CustomWrite: c.CustomWrite(),
 		Default: c.Default, StaticOptions: c.StaticOptions(), OfferedOnly: c.OfferedOnly(), Gaps: c.Gaps}
 	if c.Limits != nil {
-		fi.Case = c.Limits.Case
+		fi.Case, fi.Write = c.Limits.Case, c.Limits.Write
 	}
+	fi.Ordered = c.Ordered()
 	if slices.Contains(c.Gaps, capability.GapInvalidDefault) {
 		fi.Default = nil
 	}

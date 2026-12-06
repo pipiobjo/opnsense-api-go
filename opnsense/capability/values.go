@@ -130,21 +130,44 @@ func (f *Field) Encode(v any) (string, error) {
 	return s, nil
 }
 
-// Stored returns s as the firewall stores it: in the case of
-// Limits.Case (PHP's strtolower and strtoupper change ASCII letters
-// only). A value read back equals Stored of the value written; compare
-// with it to tell a change from drift.
+// phpSpace: the characters PHP's trim removes by default.
+const phpSpace = " \t\n\r\x00\x0B"
+
+// Stored returns s as the firewall stores it: converted as Limits.Write
+// says, then in the case of Limits.Case (PHP's strtolower and strtoupper
+// change ASCII letters only). A value read back equals Stored of the
+// value written; compare with it to tell a change from drift. For a
+// field with CustomWrite the firewall may store yet another value.
 func (f *Field) Stored(s string) string {
-	if f.Limits == nil || f.Limits.Case == "" {
+	if f.Limits == nil || s == "" {
+		return s
+	}
+	switch f.Limits.Write {
+	case WriteTrim:
+		s = strings.Trim(s, phpSpace)
+	case WriteLowerTrim:
+		s = strings.Trim(asciiCase(s, CaseLower), phpSpace)
+	case WritePort:
+		t := strings.Trim(asciiCase(s, CaseLower), phpSpace)
+		if t == "any" || f.Limits.Format != nil && slices.Contains(f.Limits.Format.Services, t) {
+			s = t
+		}
+	}
+	return asciiCase(s, f.Limits.Case)
+}
+
+// asciiCase changes ASCII letters to the case ("" leaves s as it is).
+func asciiCase(s, c string) string {
+	if c == "" {
 		return s
 	}
 	b := []byte(s)
-	for i, c := range b {
+	for i, x := range b {
 		switch {
-		case f.Limits.Case == CaseLower && 'A' <= c && c <= 'Z':
-			b[i] = c + 'a' - 'A'
-		case f.Limits.Case == CaseUpper && 'a' <= c && c <= 'z':
-			b[i] = c - ('a' - 'A')
+		case c == CaseLower && 'A' <= x && x <= 'Z':
+			b[i] = x + 'a' - 'A'
+		case c == CaseUpper && 'a' <= x && x <= 'z':
+			b[i] = x - ('a' - 'A')
 		}
 	}
 	return string(b)
@@ -501,10 +524,23 @@ func uniq(l []string) []string {
 	return out
 }
 
-// CustomWrite reports whether the field's type converts or normalizes
-// values on write (gap custom-write): the stored value may differ from the
-// one sent.
-func (f *Field) CustomWrite() bool { return f != nil && slices.Contains(f.Gaps, GapCustomWrite) }
+// CustomWrite reports whether the field's type converts values on write
+// in a way the data does not describe (gap custom-write, or a Limits.Write
+// this client does not know): the stored value may differ from Stored of
+// the one sent.
+func (f *Field) CustomWrite() bool {
+	if f == nil {
+		return false
+	}
+	if f.Limits != nil {
+		switch f.Limits.Write {
+		case "", WriteTrim, WriteLowerTrim, WritePort:
+		default:
+			return true
+		}
+	}
+	return slices.Contains(f.Gaps, GapCustomWrite)
+}
 
 // CustomReadShape reports whether the field's type renders its value with
 // its own code on read (gap custom-read-shape), so what get shows can

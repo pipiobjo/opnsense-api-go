@@ -103,7 +103,7 @@ compared at all and are refused).
 | Field not in this version (or misspelled) | `*ErrFieldNotAvailable` with the versions that have it; nothing is sent |
 | Wrong type; value not in a complete option list; a field the firewall sets itself (`server_set`) or the endpoint sets (`forced`, `computed`); a field the firewall does not store (`volatile`) | `*ErrInvalid`; nothing is sent |
 | Firewall rejects the values (including missing required ones) | `*ErrValidation` with the firewall's message per field in `Fields`; `Error()` names the fields only, since OPNsense's messages often quote the value |
-| Firewall says "saved" but reads back differently | `*ErrNotApplied`; `Diffs` holds the sent and read values, `Error()` only the field names, since values may be secrets (after `Add` the ID is returned too: the entry exists). Each difference carries a `Cause` from the capability data: `custom-write` (the field's type converts values on write), `custom-save` (the firewall stores the resource through its own code, which may drop values that do not apply to the rest of the entry), or empty (unexplained). It stays an error either way. Not compared: write-only fields (passwords; the firewall never returns them) and fields the endpoint stores in another form (`transformed`, e.g. base64): for these only an empty read-back is reported |
+| Firewall says "saved" but reads back differently | `*ErrNotApplied`; `Diffs` holds the sent and read values, `Error()` only the field names, since values may be secrets (after `Add` the ID is returned too: the entry exists). A value stored converted as the data describes (`FieldInfo.Write`, `Case`) is no difference. Each difference carries a `Cause` from the capability data: `custom-write` (the field's type converts values on write in a way the data does not describe), `custom-save` (the firewall stores the resource through its own code, which may drop values that do not apply to the rest of the entry), or empty (unexplained). It stays an error either way. Not compared: write-only fields (passwords; the firewall never returns them) and fields the endpoint stores in another form (`transformed`, e.g. base64): for these only an empty read-back is reported |
 | `Toggle` | the entry is read again; if `enabled` did not change, `*ErrNotApplied` |
 | Entry does not exist | `ErrNotFound`. `Get`, `Set`, `Toggle` and the confirmation of `Delete` check existence first, because OPNsense's `set` would create a new entry under an unknown ID. One read of the entry decides where the controller answers an unknown ID with `[]`; the client measures that once per entry list (with an ID no entry has). Controllers that answer it with a blank template instead (some plugins) are checked through the search |
 | Delete answered, but the entry is still listed | `*ErrStillExists` |
@@ -198,10 +198,12 @@ to other entries), `CheckOffered(ctx, values)` runs `Check` and checks the
 values against one read of what the firewall offers, so a reference to an
 object that does not exist is an `*ErrInvalid` before anything is written.
 An entry the same plan creates is not offered before it exists.
-Some fields store their value in lower or upper case (`FieldInfo.Case`,
-from the model's `ChangeCase`): `Check` checks the value as stored, and a
-value written in another case reads back changed, so compare a read value
-with the written one in that case to tell a change from drift.
+Some fields store their value converted: trimmed or in lower case
+(`FieldInfo.Write`, from the field class's `setValue`), in lower or upper
+case (`FieldInfo.Case`, from the model's `ChangeCase`). `Check` checks the
+value as stored, the read-back after a write compares with it, and
+`capability.Field.Stored` gives it, so a consumer can tell a change from
+drift. A conversion the data does not describe is `FieldInfo.CustomWrite`.
 
 `Info()` describes a resource in the firewall's version, as copies a
 consumer may keep: each field's type and kind, whether it is required,

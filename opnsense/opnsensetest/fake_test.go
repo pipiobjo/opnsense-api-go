@@ -25,11 +25,14 @@ const (
 
 func setup(t *testing.T, cfg opnsensetest.Config) (*opnsensetest.Firewall, *opnsense.Client) {
 	t.Helper()
-	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
-	if err != nil {
-		t.Fatal(err)
+	if cfg.Data == nil {
+		data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Data = data
 	}
-	cfg.Data = data
+	data := cfg.Data
 	if cfg.Core == "" {
 		cfg.Core = "26.7.9_3"
 	}
@@ -185,6 +188,36 @@ func TestFakeNormalizeAndDrop(t *testing.T) {
 	var na *opnsense.ErrNotApplied
 	if !errors.As(err, &na) || len(na.Diffs) != 2 {
 		t.Fatalf("want two read-back differences, got %v", err)
+	}
+}
+
+// TestFakeStoresAsTheData: the fake stores a value converted as the data
+// says (limits.write, limits.case), as the firewall does, and the client
+// does not count that as a difference; anything else still is one.
+func TestFakeStoresAsTheData(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range data.Docs["os-frr"].Resources[neighbors].Fields["description"] {
+		v.Limits = &capability.Limits{Write: capability.WriteTrim}
+	}
+	_, c := setup(t, opnsensetest.Config{Data: data, Normalize: func(_, field, s string) string {
+		if field == "address" {
+			return s + "0"
+		}
+		return s
+	}})
+	e, _ := c.Entries(neighbors)
+	ctx := context.Background()
+	id, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1", "description": " abc "})
+	var na *opnsense.ErrNotApplied
+	if !errors.As(err, &na) || len(na.Diffs) != 1 || na.Diffs[0].Field != "address" {
+		t.Fatalf("want only the undescribed change of address, got %v", err)
+	}
+	got, err := e.Get(ctx, id)
+	if err != nil || got["description"] != "abc" {
+		t.Errorf("description stored as %q (%v), want trimmed", got["description"], err)
 	}
 }
 
