@@ -266,10 +266,10 @@ func TestFakeDynamicOptions(t *testing.T) {
 	}
 }
 
-// TestInfoOverwritten: a field every write endpoint sets itself is marked,
-// one that only add sets is not.
+// TestInfoOverwritten: a field a write endpoint sets itself is marked
+// (Check refuses a value for it), one no endpoint sets is not.
 func TestInfoOverwritten(t *testing.T) {
-	for _, ops := range [][]string{{"add", "set"}, {"add"}} {
+	for _, ops := range [][]string{{"add", "set"}, {"add"}, {}} {
 		data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
 		if err != nil {
 			t.Fatal(err)
@@ -281,7 +281,7 @@ func TestInfoOverwritten(t *testing.T) {
 		}
 		_, c := setup(t, opnsensetest.Config{Data: data})
 		e, _ := c.Entries(neighbors)
-		if got, want := e.Info().Fields["description"].Overwritten, len(ops) == 2; got != want {
+		if got, want := e.Info().Fields["description"].Overwritten, len(ops) > 0; got != want {
 			t.Errorf("computed by %v: Overwritten %v", ops, got)
 		}
 	}

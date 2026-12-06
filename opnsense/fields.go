@@ -30,9 +30,10 @@ type FieldInfo struct {
 	RuntimeRequired bool
 	// ServerSet: the firewall sets the value itself; it cannot be written.
 	ServerSet bool
-	// Overwritten: every write endpoint of the resource sets this field
-	// itself (forced or computed, e.g. the type of a family of entries), so
-	// a value sent would be refused by Check. Only in Info, not in Schemas.
+	// Overwritten: a write endpoint of the resource (add or set) sets this
+	// field itself (forced or computed, e.g. the type of a family of
+	// entries), so Check, which checks a value for both, refuses a value
+	// for it. Only in Info, not in Schemas.
 	Overwritten bool
 	// WriteOnly: get returns it empty (passwords, API keys), so Get and
 	// Rows never have it and a change made elsewhere cannot be seen. From
@@ -246,21 +247,17 @@ func (b *bound) info() Info {
 	return in
 }
 
-// overwritten: every write operation of the resource (add and set of an
-// entry list, set of settings) overwrites the field.
+// overwritten: a write operation of the resource (add or set of an entry
+// list, set of settings) overwrites the field.
 func (b *bound) overwritten(name string) bool {
-	n := 0
 	for _, op := range []string{"add", "set"} {
-		o := b.api.Operations[op]
-		if o == nil {
-			continue
-		}
-		n++
-		if _, ok := o.Overwrites(name); !ok {
-			return false
+		if o := b.api.Operations[op]; o != nil {
+			if _, ok := o.Overwrites(name); ok {
+				return true
+			}
 		}
 	}
-	return n > 0
+	return false
 }
 
 // sample decodes a contract test sample (wire values by field path) as
