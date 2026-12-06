@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 opnsense-api-go contributors
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Throwaway check of the provenance asset (spec ADR 0021), removed again
+# after its run: attests a test file, puts it with SHA256SUMS and the
+# bundle (the spec's tools/ci/assets.sh, as release.yml and the spec's
+# pipeline use it) into a draft release, downloads the draft, checks the
+# asset names and verifies the bundle offline, then deletes the draft.
+name: provenance-test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the draft release, deleted at the end
+      id-token: write # keyless attestation (Sigstore)
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pipiobjo/opnsense-api-spec
+          ref: b4c514b0d1ecbb47af6c80893b02322afd24de92 # promoted 2026-12-06, ADR 0021
+          path: spec
+          sparse-checkout: tools/ci
+          persist-credentials: false
+      - name: Test file and checksums
+        run: |
+          mkdir out
+          echo "Test file of the provenance asset check, run $GITHUB_RUN_ID; not a release." > out/provenance-test.txt
+          (cd out && sha256sum provenance-test.txt > SHA256SUMS)
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/SHA256SUMS
+      - name: Draft release with the provenance asset, downloaded and verified
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          echo "bundle file: $BUNDLE ($(wc -l < "$BUNDLE") line(s))"
+          . spec/tools/ci/assets.sh
+          provenance_asset "$BUNDLE" out >/dev/null
+          tag="provenance-test-$GITHUB_RUN_ID"
+          trap 'gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag && echo "draft $tag deleted"' EXIT
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Provenance asset test (deleted at once)" --notes "Throwaway draft of provenance-test.yml." out/*
+          mkdir dl
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -D dl
+          names=$(find dl -maxdepth 1 -type f -printf '%f\n' | sort | tr '\n' ' ')
+          echo "assets: $names"
+          [ "$names" = "SHA256SUMS SHA256SUMS.sigstore.json provenance-test.txt " ] || { echo "::error::unexpected assets: $names"; exit 1; }
+          (cd dl && sha256sum -c SHA256SUMS)
+          echo "mediaType: $(jq -r .mediaType dl/SHA256SUMS.sigstore.json)"
+          gh attestation verify dl/SHA256SUMS --bundle dl/SHA256SUMS.sigstore.json -R "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/provenance-test.yml" --source-ref refs/heads/main
+          echo "verified offline with the asset"
+          # the policy of the spec's publishing pipeline must refuse this
+          # bundle (another repository and workflow signed it)
+          if gh attestation verify dl/SHA256SUMS --bundle dl/SHA256SUMS.sigstore.json -R pipiobjo/opnsense-api-spec \
+            --signer-workflow pipiobjo/opnsense-api-spec/.github/workflows/pipeline.yml --source-ref refs/heads/main >/dev/null 2>&1; then
+            echo "::error::the test bundle passed the spec pipeline's policy"; exit 1
+          fi
+          echo "the spec pipeline's policy refuses it"
+          # the same check must refuse a changed SHA256SUMS
+          echo "changed" >> dl/SHA256SUMS
+          if gh attestation verify dl/SHA256SUMS --bundle dl/SHA256SUMS.sigstore.json -R "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/provenance-test.yml" --source-ref refs/heads/main >/dev/null 2>&1; then
+            echo "::error::a changed SHA256SUMS passed the check"; exit 1
+          fi
+          echo "a changed SHA256SUMS is refused"
