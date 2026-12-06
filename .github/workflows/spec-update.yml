@@ -8,8 +8,9 @@
 #                        promote.yml passed, tools/ci/spec-ref.sh latest)
 #   tools/ci/catalog-ref the capability data release ci.yml tests with
 #                        (catalog-v1-<data_id>, tools/ci/catalog-ref.sh)
-# When either is behind, the job pin commits the new pins to a branch
-# spec-pin/..., starts ci.yml there (the whole suite against the new data:
+# When either is behind, the job pin (tools/ci/pinbranch.sh, the one
+# implementation the provider's data job uses as well) commits the new
+# pins to a branch spec-pin/..., starts ci.yml there (the whole suite against the new data:
 # unit tests, then the newest series on a VM with every plugin; the
 # weekly run of ci.yml tests every series) and opens a
 # pull request with auto-merge (and starts CodeQL for it, codeql.yml:
@@ -60,16 +61,7 @@ jobs:
           ref: main
       - name: Propose the newest promoted spec commit and data as the new pins
         run: |
-          # a merged pin branch is left behind: GitHub's "delete head
-          # branches" does not act on a merge by GitHub Actions (PR #3,
-          # 2026-11-25)
-          for done in $(gh pr list -R "$GITHUB_REPOSITORY" --base main --state merged --limit 20 --json headRefName \
-            -q '.[] | select(.headRefName | startswith("spec-pin/")) | .headRefName'); do
-            if git ls-remote --exit-code --heads origin "$done" >/dev/null; then
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$done" >/dev/null
-              echo "deleted merged $done"
-            fi
-          done
+          tools/ci/pinbranch.sh cleanup
           cur_spec=$(tools/ci/spec-ref.sh get)
           new_spec=$(tools/ci/spec-ref.sh latest)
           cur_data=$(tools/ci/catalog-ref.sh get)
@@ -78,77 +70,15 @@ jobs:
             echo "pins are current: spec ${cur_spec:0:12}, data $cur_data" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          open_pr() { # the pull request of $branch, opened if missing
-            local url
-            url=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$branch" --base main --state open --json url -q '.[0].url // empty')
-            [ -n "$url" ] || url=$(gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$branch" \
-              --title "ci: pin opnsense-api-spec ${new_spec:0:12} and data $new_data" \
-              --body "Opened by spec-update.yml. ci.yml runs on this branch; auto-merge rebases it onto main when \"ci passed\" is green (ADR 0002).")
-            echo "$url"
-          }
-          base=$(git rev-parse HEAD)
-          branch="spec-pin/${new_spec:0:12}-${new_data#catalog-v1-}-${base:0:12}"
-          # a pin branch made on an older main can no longer merge (strict
-          # rule): close its pull request and delete it, this run proposes
-          # the pins afresh
-          for old in $(git ls-remote --heads origin 'spec-pin/*' | sed 's|.*refs/heads/||'); do
-            [ "$old" != "$branch" ] || continue
-            if [ -n "$(gh pr list -R "$GITHUB_REPOSITORY" --head "$old" --state open --json number -q '.[0].number // empty')" ]; then
-              gh pr close "$old" -R "$GITHUB_REPOSITORY" --delete-branch --comment "main moved on; spec-update.yml proposes the pins again on $branch"
-            else
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$old" >/dev/null
-            fi
-            echo "removed $old (made on an older main)"
-          done
-          if ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
-            tools/ci/spec-ref.sh set "$new_spec"
-            tools/ci/catalog-ref.sh set "$new_data"
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -q -m "ci: pin opnsense-api-spec ${new_spec:0:12} and data $new_data" tools/ci/spec-ref tools/ci/catalog-ref
-            git push -q origin "HEAD:refs/heads/$branch"
-            gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref "$branch"
-            url=$(open_pr)
-            gh pr merge "$url" -R "$GITHUB_REPOSITORY" --auto --rebase
-            gh workflow run codeql.yml -R "$GITHUB_REPOSITORY" --ref main -f pr="${url##*/}"
-            echo "proposed spec ${new_spec:0:12} and data $new_data on $branch ($url, auto-merge on); ci.yml and codeql.yml started" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          # proposed before on this main: its ci.yml run decides. A passed
-          # one whose auto-merge did not fire is merged here.
-          read -r id state attempt sha < <(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b "$branch" -e workflow_dispatch -L 1 \
-            --json databaseId,status,conclusion,attempt,headSha \
-            -q '.[0] | if . == null then "- none 0 -" elif .status != "completed" then "\(.databaseId) running \(.attempt) -" else "\(.databaseId) \(.conclusion) \(.attempt) \(.headSha)" end')
-          case "$state" in
-            running) echo "ci.yml on $branch is running" ;;
-            none) gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref "$branch"; echo "started ci.yml on $branch" ;;
-            success)
-              tip=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
-              [ "$tip" = "$sha" ] || { echo "::error::$branch is at ${tip:0:12}, but ci.yml passed on ${sha:0:12}"; exit 1; }
-              # one commit on top of main, touching the pin files only, made
-              # on the current main: a pin is tested with the code it lands on
-              cmp=$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$sha")
-              files=$(jq -r '[.files[].filename] | sort | join(" ")' <<<"$cmp")
-              case " $files " in
-                " tools/ci/catalog-ref " | " tools/ci/spec-ref " | " tools/ci/catalog-ref tools/ci/spec-ref ") ;;
-                *) echo "::error::$branch must change tools/ci/spec-ref and tools/ci/catalog-ref only: $files"; exit 1 ;;
-              esac
-              if [ "$(jq .ahead_by <<<"$cmp")" != 1 ] || [ "$(jq .behind_by <<<"$cmp")" != 0 ]; then
-                echo "::error::$branch must be one commit on main"; exit 1
-              fi
-              url=$(open_pr)
-              gh pr merge "$url" -R "$GITHUB_REPOSITORY" --rebase --match-head-commit "$sha"
-              echo "merged $url: spec ${new_spec:0:12}, data $new_data, tested by ci.yml on $branch" | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            *)
-              if [ "$attempt" = 1 ]; then
-                # once: a VM boot, a mirror or a runner can fail by chance
-                gh run rerun "$id" -R "$GITHUB_REPOSITORY" --failed
-                echo "::warning::ci.yml on $branch: $state; started its failed jobs once more (run $id)"
-              else
-                gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" >/dev/null
-                echo "::error::ci.yml on $branch: $state twice (run $id, logs kept 14 days); branch deleted, the next run proposes it again"
-                exit 1
-              fi ;;
-          esac
+          export PIN_KEY="${new_spec:0:12}-${new_data#catalog-v1-}" \
+            PIN_TITLE="ci: pin opnsense-api-spec ${new_spec:0:12} and data $new_data" \
+            PIN_APPLY="tools/ci/spec-ref.sh set $new_spec && tools/ci/catalog-ref.sh set $new_data"
+          tools/ci/pinbranch.sh propose
+        env:
+          PIN_PREFIX: spec-pin
+          PIN_FILES: tools/ci/spec-ref tools/ci/catalog-ref
+          PIN_WORKFLOW: ci.yml
+          PIN_CODEQL: "1"
 
   # GitHub merges Dependabot updates by itself once "ci passed" is green
   # (automerge.yml; the ruleset does not require them to be up to date with

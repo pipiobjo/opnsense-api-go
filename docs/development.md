@@ -10,7 +10,7 @@ Why the automation looks as it does:
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | push to `main`, pull request, started by `spec-update.yml`, called by `release.yml` | unit tests (two Go releases, race detector, fuzz seeds, mutant table, coverage, SBOM, govulncheck); the data pinned in `tools/ci/catalog-ref`; integration tests on a throwaway VM per series; the required check `ci passed` |
-| `spec-update.yml` | daily | moves `tools/ci/spec-ref` and `tools/ci/catalog-ref` through a tested branch `spec-pin/...`; fails when a Dependabot pull request has been open for 14 days |
+| `spec-update.yml` | daily | moves `tools/ci/spec-ref` and `tools/ci/catalog-ref` through a tested branch `spec-pin/...` (`tools/ci/pinbranch.sh`); fails when a Dependabot pull request has been open for 14 days |
 | `automerge.yml` | Dependabot pull request | turns on GitHub's auto-merge (rebase) |
 | `watchdog.yml` | daily | the one `needs-you` issue (the spec repository's `tools/ci/alerts.sh`) |
 | `scorecard.yml` | weekly, after a change of branch protection | publishes the OpenSSF Scorecard result (the README badge) and keeps one public issue labelled `scorecard` per check below 10, opened, edited and closed by the workflow (the spec repository's `tools/ci/scorecard.sh`; never a `needs-you` issue); the assessment each issue shows (done, accepted, resolves by itself): `.github/scorecard-notes.json` |

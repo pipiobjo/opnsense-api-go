@@ -107,6 +107,19 @@ no test may skip. Unit tests have no entry. `tools/ci/skips_test.sh` checks the 
 skip, a nested one, an entry without a reason, a name that is only a
 prefix).
 
+The pins on the spec move without a person through
+`tools/ci/pinbranch.sh` (`spec-update.yml`; the provider's data job uses
+the same script from this module). `tools/ci/pinbranch_test.sh` runs it
+against a local repository as origin and a fake `gh`: a new state is
+committed by the workflow bot to its own branch, CI started there and a
+pull request opened with auto-merge; a running CI waits; a passed one is
+merged on the tested commit only when the branch is one commit on `main`
+that changes the pinned files only; a failed one runs its failed jobs
+once more and is deleted after a second failure; a branch for another
+state or another `main` is removed; merged branches are cleaned up; an
+unchanged state pins nothing. Two hand mutations (the file check
+removed, every failure run again) make it fail.
+
 ## The integration test in detail
 
 `TestEveryVerifiedResource` takes every resource the capability data
