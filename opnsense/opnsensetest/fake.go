@@ -51,6 +51,10 @@ type Config struct {
 	Data    *capability.Set
 	Core    string            // core version it reports, e.g. "26.7.10"; default: the newest release in the data
 	Plugins map[string]string // installed plugins and versions
+	// AllPlugins: with Plugins nil, every plugin the data has for the
+	// release of Core, at the version its current composition was built
+	// from (as a test VM with every plugin installed).
+	AllPlugins bool
 	// Interfaces offered by interface fields; default lan, wan, opt1.
 	Interfaces []string
 	// Normalize, if set, is applied to every value written, after the
@@ -113,6 +117,9 @@ func New(t testing.TB, cfg Config) *Firewall {
 	if cfg.Interfaces == nil {
 		cfg.Interfaces = []string{"lan", "wan", "opt1"}
 	}
+	if cfg.Plugins == nil && cfg.AllPlugins {
+		cfg.Plugins = allPlugins(cfg.Data, cfg.Core)
+	}
 	rs, err := cfg.Data.Resolve(cfg.Core, cfg.Plugins, capability.AssumeNewestInSeries)
 	if err != nil {
 		t.Fatalf("opnsensetest: %v", err)
@@ -160,6 +167,36 @@ func New(t testing.TB, cfg Config) *Firewall {
 	f.srv.StartTLS()
 	t.Cleanup(f.srv.Close)
 	return f
+}
+
+// allPlugins: the plugins of the current composition of the release of
+// core, each at the newest version of its fragment.
+func allPlugins(d *capability.Set, core string) map[string]string {
+	rel := core
+	if i := strings.IndexAny(rel, "_p"); i > 0 {
+		rel = rel[:i]
+	}
+	out := map[string]string{}
+	for _, r := range d.Catalog.Releases {
+		if r.Release != rel {
+			continue
+		}
+		for _, c := range r.Compositions {
+			if c.ID != r.Current {
+				continue
+			}
+			for pkg, frag := range c.Fragments {
+				doc := d.Docs[pkg]
+				if pkg == "opnsense" || doc == nil {
+					continue
+				}
+				if f, ok := doc.Fragments[frag]; ok && len(f.Versions) > 0 {
+					out[pkg] = f.Versions[len(f.Versions)-1]
+				}
+			}
+		}
+	}
+	return out
 }
 
 func newestRelease(d *capability.Set) string {

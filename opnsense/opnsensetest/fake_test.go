@@ -37,7 +37,7 @@ func setup(t *testing.T, cfg opnsensetest.Config) (*opnsensetest.Firewall, *opns
 	if cfg.Core == "" {
 		cfg.Core = "26.7.9_3"
 	}
-	if cfg.Plugins == nil {
+	if cfg.Plugins == nil && !cfg.AllPlugins {
 		cfg.Plugins = map[string]string{"os-frr": "2.1"}
 	}
 	fw := opnsensetest.New(t, cfg)
@@ -237,6 +237,18 @@ func TestFakeFailApply(t *testing.T) {
 	fail = false
 	if err := e.Apply(ctx); err != nil || fw.Applied(ea.Endpoint) != 1 {
 		t.Errorf("later activation: %v, applied %d", err, fw.Applied(ea.Endpoint))
+	}
+}
+
+// TestFakeAllPlugins: every plugin of the release's composition is
+// installed, at the version the data was built from.
+func TestFakeAllPlugins(t *testing.T) {
+	_, c := setup(t, opnsensetest.Config{AllPlugins: true})
+	if v := c.Instance().Plugins["os-frr"]; v == "" {
+		t.Fatalf("os-frr not installed: %v", c.Instance().Plugins)
+	}
+	if _, err := c.Entries(neighbors); err != nil {
+		t.Errorf("a plugin resource is not available: %v", err)
 	}
 }
 
