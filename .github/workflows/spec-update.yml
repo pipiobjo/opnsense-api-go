@@ -150,24 +150,32 @@ jobs:
           esac
 
   # GitHub merges Dependabot updates by itself (automerge.yml), but only one
-  # that is up to date with main; one behind is asked to rebase (its CI then
-  # runs again). One still open after 14 days could not be merged and needs
-  # a look. Independent of the pin job: a failed pin does not stop this.
+  # that is up to date with main. One behind is rebased onto main here, and
+  # ci.yml and codeql.yml are started for it: Dependabot refuses
+  # "@dependabot rebase" from the job token ("only users with push access"),
+  # and a rebase pushed by the job token starts no workflow. Its CI passes,
+  # and auto-merge merges it, unless main moves again first; the next run
+  # rebases it again. One still open after 14 days could not be merged and
+  # needs a look. Independent of the pin job: a failed pin does not stop this.
   dependabot:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      pull-requests: write # ask Dependabot to rebase
+      contents: write # rebase its branch onto main
+      pull-requests: write # (the rebase goes through the pull request)
+      actions: write # start ci.yml and codeql.yml for it
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Dependabot updates left open
         run: |
           for pr in $(gh pr list -R "$GITHUB_REPOSITORY" --author app/dependabot --state open --json number -q '.[].number'); do
-            sha=$(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
+            read -r sha branch < <(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json headRefOid,headRefName -q '"\(.headRefOid) \(.headRefName)"')
             if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$sha" -q .behind_by)" != 0 ]; then
-              gh pr comment "$pr" -R "$GITHUB_REPOSITORY" --body "@dependabot rebase"
-              echo "#$pr is behind main: asked Dependabot to rebase"
+              gh pr update-branch "$pr" -R "$GITHUB_REPOSITORY" --rebase
+              gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref "$branch"
+              gh workflow run codeql.yml -R "$GITHUB_REPOSITORY" --ref main -f pr="$pr"
+              echo "#$pr was behind main: rebased onto main, ci.yml and codeql.yml started" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           done
           old=$(gh pr list -R "$GITHUB_REPOSITORY" --author app/dependabot --state open --json number,createdAt \
