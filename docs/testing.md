@@ -305,7 +305,12 @@ the integration test makes for it checks something:
   firewall accepts or send one it rejects;
 - `Settings.Apply` with nothing pending is sent and succeeds;
 - `Resources()` lists only what binds, as `Entries`/`Settings` describe
-  it, and `Schemas()` describes each of them (`TestResourcesOnTheFirewall`).
+  it, and `Schemas()` describes each of them (`TestResourcesOnTheFirewall`);
+- the relation filters of the data agree with what the firewall offers:
+  every offered entry passes each filter Go can decide
+  (`RelationFilter.Match`), and when Go can decide all of them, every
+  entry that passes is offered (`TestRelationFilters`; Firewall aliases
+  exist on every firewall, so it always has entries to decide).
 
 Coverage says which code ran, not whether its result was checked; the
 claims and the deliberate breaks above are what make the tests count.
