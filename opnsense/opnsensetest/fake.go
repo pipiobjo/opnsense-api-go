@@ -445,11 +445,11 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 		in, _ := body[wrapper].(map[string]any)
 		vals := map[string]string{}
 		flatten("", in, vals)
-		var target map[string]string
+		var target, before map[string]string
 		creating := rt.op == "add"
 		switch {
 		case st.settings != nil:
-			target = maps(st.settings)
+			target, before = maps(st.settings), st.settings
 		case creating:
 			target = st.blank()
 		case st.entries[arg] == nil:
@@ -457,7 +457,7 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			target = st.blank()
 			creating = true
 		default:
-			target = maps(st.entries[arg])
+			target, before = maps(st.entries[arg]), st.entries[arg]
 		}
 		for k, v := range vals {
 			fl := st.fields[k]
@@ -476,7 +476,7 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 		for k, v := range rt.forced {
 			target[k] = v // the endpoint's own values win, as in OPNsense
 		}
-		if bad := f.validate(st, target, creating, wrapper); len(bad) > 0 {
+		if bad := f.validate(st, target, before, creating, wrapper); len(bad) > 0 {
 			return map[string]any{"result": "failed", "validations": bad}
 		}
 		switch {
@@ -524,12 +524,19 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 
 // validate checks what OPNsense checks generically: booleans, static
 // options, offered values, and on create the fields the contract test
-// found required. Messages are keyed "<wrapper>.<field>" as OPNsense does.
-func (f *Firewall) validate(st *store, v map[string]string, creating bool, wrapper string) map[string]string {
+// found required. Like OPNsense (BaseModel::performValidation) it checks
+// only the fields a write changes against before, every field of a new
+// entry: a stored value that is no longer valid (os-tor's log level
+// default) does not block a write of another field. Messages are keyed
+// "<wrapper>.<field>" as OPNsense does.
+func (f *Firewall) validate(st *store, v, before map[string]string, creating bool, wrapper string) map[string]string {
 	bad := map[string]string{}
 	for name, fl := range st.fields {
 		s := v[name]
 		key := wrapper + "." + name
+		if !creating && s == before[name] {
+			continue
+		}
 		switch {
 		case s == "" && creating && st.required[name]:
 			bad[key] = "A value is required."

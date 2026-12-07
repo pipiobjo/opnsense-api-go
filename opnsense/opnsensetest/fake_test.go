@@ -160,15 +160,27 @@ func TestFakeChangedElsewhere(t *testing.T) {
 }
 
 // TestFakeValidation: a bad boolean is refused by the firewall (the
-// client's own check is bypassed with a raw call).
+// client's own check is bypassed with a raw call); like OPNsense, only the
+// fields a write changes are checked, so a stored value that is no longer
+// valid does not block a write of another field.
 func TestFakeValidation(t *testing.T) {
-	_, c := setup(t, opnsensetest.Config{})
-	var resp map[string]any
-	if err := c.Call(context.Background(), "POST", "/api/quagga/ospfsettings/set", map[string]any{"ospf": map[string]any{"enabled": "2"}}, &resp); err != nil {
-		t.Fatal(err)
+	fw, c := setup(t, opnsensetest.Config{})
+	set := func(v map[string]any) map[string]any {
+		var resp map[string]any
+		if err := c.Call(context.Background(), "POST", "/api/quagga/ospfsettings/set", map[string]any{"ospf": v}, &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp
 	}
-	if resp["result"] != "failed" {
+	if resp := set(map[string]any{"enabled": "2"}); resp["result"] != "failed" {
 		t.Errorf("bad boolean accepted: %v", resp)
+	}
+	fw.Change("quagga/ospfsettings", "", "carp_demote", "2")
+	if resp := set(map[string]any{"enabled": "1"}); resp["result"] != "saved" {
+		t.Errorf("a write of another field refused because of a stored invalid value: %v", resp)
+	}
+	if resp := set(map[string]any{"carp_demote": "3"}); resp["result"] != "failed" {
+		t.Errorf("a changed invalid value accepted: %v", resp)
 	}
 }
 
