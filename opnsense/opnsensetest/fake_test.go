@@ -446,6 +446,75 @@ func TestFakeOffered(t *testing.T) {
 	}
 }
 
+// TestFakeOfferedFilters: a relation offers only the entries that pass its
+// filters, as the firewall does; a filter without a Go pattern passes.
+func TestFakeOfferedFilters(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range data.Docs["os-frr"].Resources[networks].Fields["area"] {
+		for i := range f.Relations {
+			f.Relations[i].Filters = []capability.Filter{{Field: "type", PHP: "/^stub/", Pattern: "^stub"}, {Field: "id", PHP: "/^(?!9)/"}}
+		}
+	}
+	_, c := setup(t, opnsensetest.Config{Data: data})
+	ctx := context.Background()
+	areas, err := c.Entries("quagga/ospfsettings#areas.area")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub, err := areas.Add(ctx, opnsense.Values{"id": "0.0.0.1", "type": "stub"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nssa, err := areas.Add(ctx, opnsense.Values{"id": "0.0.0.2", "type": "nssa"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := c.Entries(networks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts, err := e.OfferedOptions(ctx, "area")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasOption(opts, stub) || hasOption(opts, nssa) {
+		t.Errorf("offered %v; want %s (stub), not %s (nssa)", opts, stub, nssa)
+	}
+	if _, err := e.Add(ctx, opnsense.Values{"area": nssa, "ipaddr": "192.0.2.0", "netmask": "24"}); err == nil {
+		t.Error("a reference to an entry the filter excludes was accepted")
+	}
+}
+
+// TestTemplateParam: the template of a new entry is the get without an
+// id whatever the id parameter is called (interface assignments: ifname);
+// without an optional id there is none, and the client says so.
+func TestTemplateParam(t *testing.T) {
+	for _, c := range []struct {
+		param string
+		ok    bool
+	}{{"uuid?", true}, {"ifname?", true}, {"uuid", false}} {
+		data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range data.Docs["os-frr"].Resources[networks].API {
+			a.Operations["get"].Params = []string{c.param}
+		}
+		_, cl := setup(t, opnsensetest.Config{Data: data})
+		e, err := cl.Entries(networks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = e.OfferedOptions(context.Background(), "area")
+		if c.ok && err != nil || !c.ok && (err == nil || !strings.Contains(err.Error(), "offers no template")) {
+			t.Errorf("get(%s): %v", c.param, err)
+		}
+	}
+}
+
 func firstKey(m map[string]string) string {
 	for k := range m {
 		return k

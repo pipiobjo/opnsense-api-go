@@ -179,7 +179,7 @@ type Client struct {
 	locks      map[string]chan struct{} // per model class, and per apply endpoint ("apply:<path>")
 	getDecides map[string]bool          // entry list -> its get answers an unknown ID with [] (bound.getDecides)
 	listed     map[string]listedIDs     // entry list -> IDs of its last search (bound.exists)
-	related    map[string]string        // relation key -> resource (relatedResources)
+	related    map[string][]string      // relation key -> resources (relatedResources)
 
 	pluginsUnknown bool // the key may not read the plugin list
 }

@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -552,7 +553,9 @@ func (f *Firewall) validate(st *store, v map[string]string, creating bool, wrapp
 
 // offered lists the keys a select field offers now: its static options
 // when the data says they are complete, the entries of the lists it
-// relates to, or the interfaces; nil if the fake does not know (options
+// relates to that pass the relation's filters (a filter without a Go
+// pattern passes: the fake cannot decide it), or the interfaces; nil if
+// the fake does not know (options
 // the firewall decides at run time, as os-tor's log levels). For the
 // select answer of a field whose values only the firewall knows
 // (certificates, configd actions) see sampled.
@@ -570,8 +573,13 @@ func (f *Firewall) offered(fl *capability.Field) []string {
 			for _, st := range f.res {
 				// PHP class names are case-insensitive: the relation may name
 				// OPNsense.quagga.ospf for the model OPNsense\Quagga\OSPF
-				if strings.EqualFold(strings.ReplaceAll(st.api.Model, `\`, "."), rel.Source) && st.api.ModelPath == rel.Items {
-					out = append(out, st.order...)
+				if !strings.EqualFold(strings.ReplaceAll(st.api.Model, `\`, "."), rel.Source) || st.api.ModelPath != rel.Items {
+					continue
+				}
+				for _, id := range st.order {
+					if passes(rel.Filters, st.entries[id]) && !slices.Contains(out, id) {
+						out = append(out, id)
+					}
 				}
 			}
 		}
@@ -581,6 +589,20 @@ func (f *Firewall) offered(fl *capability.Field) []string {
 		return f.cfg.Interfaces
 	}
 	return nil
+}
+
+// passes reports whether an entry passes every filter of a relation (one
+// without a Go pattern counts as passed).
+func passes(filters []capability.Filter, entry map[string]string) bool {
+	for _, x := range filters {
+		if x.Pattern == "" {
+			continue
+		}
+		if re, err := regexp.Compile(x.Pattern); err == nil && !re.MatchString(entry[x.Field]) {
+			return false
+		}
+	}
+	return true
 }
 
 // offers: what field name of the resource offers now (offered), and for a

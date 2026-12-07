@@ -197,7 +197,12 @@ those keys (`FieldInfo.OfferedOnly`: interfaces, certificates, references
 to other entries), `CheckOffered(ctx, values)` runs `Check` and checks the
 values against one read of what the firewall offers, so a reference to an
 object that does not exist is an `*ErrInvalid` before anything is written.
-An entry the same plan creates is not offered before it exists.
+An entry the same plan creates is not offered before it exists. To create
+the entry a reference needs, `FieldInfo.Relations` names the resources
+that serve the related list (one per type for a family of entries, such
+as Bind's domain types) and the filters an entry must pass to be offered
+(`RelationFilter.Match`; a filter whose PHP expression has no Go form
+cannot be decided locally).
 Some fields store their value converted: trimmed or in lower case
 (`FieldInfo.Write`, from the field class's `setValue`), in lower or upper
 case (`FieldInfo.Case`, from the model's `ChangeCase`). `Check` checks the

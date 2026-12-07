@@ -6,6 +6,7 @@ package opnsense
 import (
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/pipiobjo/opnsense-api-go/opnsense/capability"
@@ -127,27 +128,56 @@ func TestSchemas(t *testing.T) {
 	}
 }
 
-// TestRelationResource: a relation field names the resource of the list it
-// points to (model class compared as PHP does, in any case with dots), so
-// a consumer can create the entry it needs first.
+// TestRelationResource: a relation field names the resources of the list
+// it points to (model class compared as PHP does, in any case with dots;
+// every member of a family of entries, sorted) and the filters an entry
+// must pass, so a consumer can create the entry it needs first.
 func TestRelationResource(t *testing.T) {
 	s, err := capability.Load(os.DirFS("capability/testdata/catalog"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	const areas, networks = "quagga/ospfsettings#areas.area", "quagga/ospfsettings#networks.network"
+	res := s.Docs["os-frr"].Resources
+	// a second resource on the area list, as Bind's domain types are
+	fam := *res[areas]
+	fam.Family = "stub"
+	res[areas+"@stub"] = &fam
+	for _, f := range res[networks].Fields["area"] {
+		for i := range f.Relations {
+			f.Relations[i].Filters = []capability.Filter{{Field: "type", PHP: "/^[Ss]tub/", Pattern: "^[Ss]tub"}, {Field: "id", PHP: "/^(?!0)/"}}
+		}
 	}
 	list, err := Schemas(s)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, x := range list {
-		if x.ID != "quagga/ospfsettings#networks.network" {
+		if x.ID != networks {
 			continue
 		}
 		rel := x.Fields["area"].Relations
-		if len(rel) != 1 || rel[0].Resource != "quagga/ospfsettings#areas.area" {
-			t.Errorf("area: %+v", rel)
+		if len(rel) != 1 || !slices.Equal(rel[0].Resources, []string{areas, areas + "@stub"}) {
+			t.Fatalf("area: %+v", rel)
 		}
-		if r := x.Fields["linkedPrefixlistIn"].Relations; len(r) != 1 || r[0].Resource != "quagga/ospfsettings#prefixlists.prefixlist" {
+		if f := rel[0].Filters; len(f) != 2 || f[0].Field != "type" || f[0].PHP != "/^[Ss]tub/" {
+			t.Errorf("filters: %+v", f)
+		}
+		for _, c := range []struct {
+			f            RelationFilter
+			v            string
+			match, known bool
+		}{
+			{rel[0].Filters[0], "stub", true, true},
+			{rel[0].Filters[0], "nssa-stub", false, true},
+			{rel[0].Filters[1], "1", false, false},
+			{RelationFilter{Pattern: "("}, "x", false, false},
+		} {
+			if m, k := c.f.Match(c.v); m != c.match || k != c.known {
+				t.Errorf("%+v.Match(%q) = %v, %v", c.f, c.v, m, k)
+			}
+		}
+		if r := x.Fields["linkedPrefixlistIn"].Relations; len(r) != 1 || !slices.Equal(r[0].Resources, []string{"quagga/ospfsettings#prefixlists.prefixlist"}) {
 			t.Errorf("prefix list: %+v", r)
 		}
 		return

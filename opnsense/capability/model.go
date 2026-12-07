@@ -177,8 +177,19 @@ type Operation struct {
 	// Transformed: writable fields stored in another form than sent (for
 	// example base64-encoded); they read back differently.
 	Transformed []string `json:"transformed,omitempty"`
-	Source      string   `json:"source"`
-	Gaps        []string `json:"gaps,omitempty"`
+	// Adds: keys an item get answers with besides the model's fields, set
+	// by the action itself (IPsec connections: uuid, org_uuid); never
+	// stored, and Get leaves them out.
+	Adds   []string `json:"adds,omitempty"`
+	Source string   `json:"source"`
+	Gaps   []string `json:"gaps,omitempty"`
+}
+
+// Template reports whether the endpoint (an item get) answers without an
+// id with the template of a new entry: its id parameter is optional
+// ("uuid?"; interface assignments name it "ifname?").
+func (o *Operation) Template() bool {
+	return o != nil && len(o.Params) > 0 && strings.HasSuffix(o.Params[0], "?")
 }
 
 // Transforms reports whether the endpoint stores the field in another form.
@@ -326,6 +337,19 @@ type Option struct {
 type Relation struct {
 	Source string `json:"source"`
 	Items  string `json:"items"`
+	// Filters: conditions an entry of the list must meet to be offered
+	// (and accepted); all of them, sorted by field.
+	Filters []Filter `json:"filters,omitempty"`
+}
+
+// Filter is a condition on a field of the entries a relation offers: the
+// field's value must match the model's PCRE (PHP). Pattern is the same
+// test in Go regexp syntax ("" when PHP has no Go equivalent, such as a
+// lookahead): an unanchored search, as preg_match does.
+type Filter struct {
+	Field   string `json:"field"`
+	PHP     string `json:"php"`
+	Pattern string `json:"pattern,omitempty"`
 }
 
 // Action is an endpoint that is not a resource operation.
@@ -489,6 +513,9 @@ func (f *Field) Clone() *Field {
 	}
 	c.Options = slices.Clone(f.Options)
 	c.Relations = slices.Clone(f.Relations)
+	for i := range c.Relations {
+		c.Relations[i].Filters = slices.Clone(f.Relations[i].Filters)
+	}
 	c.Gaps = slices.Clone(f.Gaps)
 	if f.Limits != nil {
 		l := *f.Limits

@@ -616,12 +616,12 @@ func (b *bound) offered(ctx context.Context, name string) ([]Option, error) {
 }
 
 // template reads the settings, or the template of a new entry (the get
-// without an id, "uuid?"; some lists have none).
+// without an id, Operation.Template; some lists have none).
 func (b *bound) template(ctx context.Context) (map[string]any, error) {
 	if b.res.Kind == "entries" {
 		if op, err := b.op("get"); err != nil {
 			return nil, err
-		} else if !slices.Contains(op.Params, "uuid?") {
+		} else if !op.Template() {
 			return nil, fmt.Errorf("opnsense: %s: the firewall offers no template of a new entry", b.id)
 		}
 	}

@@ -6,6 +6,7 @@ package opnsense
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -87,17 +88,43 @@ type FieldInfo struct {
 type Option struct{ Value, Label, Group string }
 
 // Relation names an entry list a relation field points to: its model
-// (Source, e.g. "OPNsense.Firewall.Alias") and the path of its entries
-// (Items), and the resource of that list in the data (Resource, e.g.
-// "firewall/alias#aliases.alias"; "" when no resource or several
-// resources serve it).
-type Relation struct{ Source, Items, Resource string }
+// (Source, e.g. "OPNsense.Firewall.Alias"), the path of its entries
+// (Items), the resources of the data that serve the list (Resources,
+// sorted: one for most lists, one per type for a family of entries such
+// as Bind's forward, primary and secondary domains, none when no resource
+// serves it), and the conditions an entry must meet to be offered and
+// accepted (Filters, all of them).
+type Relation struct {
+	Source, Items string
+	Resources     []string
+	Filters       []RelationFilter
+}
+
+// RelationFilter is a condition on a field of the related entries: the
+// field's stored value (a list joined by its separator) must match PHP,
+// the model's expression. Pattern is the same test in Go regexp syntax,
+// "" when PHP has no Go equivalent (a lookahead): then Match cannot
+// decide.
+type RelationFilter struct{ Field, PHP, Pattern string }
+
+// Match reports whether value passes the filter; known is false when the
+// filter has no Go form.
+func (f RelationFilter) Match(value string) (match, known bool) {
+	if f.Pattern == "" {
+		return false, false
+	}
+	re, err := regexp.Compile(f.Pattern)
+	if err != nil {
+		return false, false
+	}
+	return re.MatchString(value), true
+}
 
 // relatedResources maps "<model class>#<items>" (class in lower case with
-// backslashes, as PHP compares class names) to the one entry resource of
-// the data that serves that list.
-func relatedResources(data *capability.Set) map[string]string {
-	seen := map[string][]string{}
+// backslashes, as PHP compares class names) to the entry resources of the
+// data that serve that list, sorted.
+func relatedResources(data *capability.Set) map[string][]string {
+	out := map[string][]string{}
 	for _, d := range data.Docs {
 		for id, r := range d.Resources {
 			_, item, ok := strings.Cut(id, "#")
@@ -107,17 +134,14 @@ func relatedResources(data *capability.Set) map[string]string {
 			item, _, _ = strings.Cut(item, "@")
 			for _, a := range r.API {
 				k := relationKey(a.Model, item)
-				if !slices.Contains(seen[k], id) {
-					seen[k] = append(seen[k], id)
+				if !slices.Contains(out[k], id) {
+					out[k] = append(out[k], id)
 				}
 			}
 		}
 	}
-	out := map[string]string{}
-	for k, ids := range seen {
-		if len(ids) == 1 {
-			out[k] = ids[0]
-		}
+	for _, ids := range out {
+		slices.Sort(ids)
 	}
 	return out
 }
@@ -285,7 +309,7 @@ func (b *bound) sample(raw map[string]any) Values {
 }
 
 // fieldInfo describes one field variant, as copies.
-func fieldInfo(name string, f *capability.Field, runtime []string, related map[string]string) FieldInfo {
+func fieldInfo(name string, f *capability.Field, runtime []string, related map[string][]string) FieldInfo {
 	c := f.Clone()
 	fi := FieldInfo{Name: name, Type: c.Type, Kind: c.Kind(), Multiple: c.Multiple,
 		Required: c.Required, RuntimeRequired: slices.Contains(runtime, name),
@@ -302,7 +326,11 @@ func fieldInfo(name string, f *capability.Field, runtime []string, related map[s
 		fi.Options = append(fi.Options, Option{Value: o.Value, Label: o.Label, Group: o.Group})
 	}
 	for _, r := range c.Relations {
-		fi.Relations = append(fi.Relations, Relation{Source: r.Source, Items: r.Items, Resource: related[relationKey(r.Source, r.Items)]})
+		rel := Relation{Source: r.Source, Items: r.Items, Resources: slices.Clone(related[relationKey(r.Source, r.Items)])}
+		for _, x := range r.Filters {
+			rel.Filters = append(rel.Filters, RelationFilter{Field: x.Field, PHP: x.PHP, Pattern: x.Pattern})
+		}
+		fi.Relations = append(fi.Relations, rel)
 	}
 	return fi
 }

@@ -539,7 +539,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 					if err := e.Check(vals); err != nil {
 						t.Errorf("Check refused values the firewall accepted: %v", err)
 					}
-					if slices.Contains(r.APIFor(res.Fragment).Operations["get"].Params, "uuid?") {
+					if r.APIFor(res.Fragment).Operations["get"].Template() {
 						notOfferedRefused(t, e.Info(), vals, func(v opnsense.Values) error { return e.CheckOffered(ctx, v) })
 					}
 					honest(t, e.Info(), v)
@@ -549,7 +549,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 						t.Errorf("raw get: %v", err)
 					} else {
 						rawHolds(t, raw, got)
-						if slices.Contains(r.APIFor(res.Fragment).Operations["get"].Params, "uuid?") {
+						if r.APIFor(res.Fragment).Operations["get"].Template() {
 							staticOptionsOffered(t, e.Info(), func(name string) ([]opnsense.Option, error) {
 								return e.OfferedOptions(ctx, name)
 							})
