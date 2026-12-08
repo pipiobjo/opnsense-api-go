@@ -120,11 +120,11 @@ back every write.
    checks at all and stayed blocked although `ci passed` was green on its
    head). A passed `workflow_dispatch` run of `ci.yml` therefore also sets
    the commit status `ci passed` on the commit it tested; a status is bound
-   to the commit, not to a run. The `pull_request` runs GitHub starts for
-   the pin pull request wait for an approval (opened by a bot) and are not
-   needed; they wait as "action required" and end as a failure without
-   jobs when the pull request is merged (the watchdog looks only at
-   `spec-update.yml`). Proven 2026-11-25: PR #3 merged by GitHub Actions
+   to the commit, not to a run. The `pull_request` runs GitHub started for
+   the pin pull request waited for an approval (opened by a bot), were not
+   needed and ended as failures without jobs; since 2026-12-08 a pull
+   request that changes only the pinned files starts none (`paths-ignore`
+   in ci.yml, codeql.yml, automerge.yml). Proven 2026-11-25: PR #3 merged by GitHub Actions
    through auto-merge, rule suite "pass". GitHub's "delete head branches"
    does not act on that merge, so each `spec-update.yml` run deletes the
    merged pin branches.

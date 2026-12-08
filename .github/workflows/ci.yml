@@ -28,6 +28,13 @@ on:
   push:
     branches: [main]
   pull_request:
+    # a pin pull request (spec-update.yml) changes only the pinned files and is
+    # tested by the run tools/ci/pinbranch.sh dispatches; a pull_request run
+    # on it waits for an approval nobody gives (GitHub asks for one on
+    # pull requests the job token opens) and expires red
+    paths-ignore:
+      - tools/ci/spec-ref
+      - tools/ci/catalog-ref
   # spec-update.yml starts it on a spec-pin/... branch
   workflow_dispatch:
     inputs:
