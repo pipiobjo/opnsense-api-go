@@ -116,7 +116,7 @@ var mutants = []mutant{
 		"		if keys := sampled(st, name); false {\n",
 		"./opnsense/opnsensetest/", "^TestFakeOffersSampled$"},
 	{"the fake installs no plugin with AllPlugins", "opnsense/opnsensetest/fake.go",
-		"		cfg.Plugins = allPlugins(cfg.Data, cfg.Core)\n",
+		"		cfg.Plugins = ReleasePlugins(cfg.Data, cfg.Core)\n",
 		"		cfg.Plugins = map[string]string{}\n",
 		"./opnsense/opnsensetest/", "^TestFakeAllPlugins$"},
 	{"the sample is not handed to a consumer", "opnsense/fields.go",
