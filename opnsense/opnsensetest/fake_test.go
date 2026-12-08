@@ -276,6 +276,20 @@ func TestFakeFail(t *testing.T) {
 	}
 }
 
+// TestFakeLose: the hook does the request and loses its answer: the
+// client reports ErrOutcomeUnknown, and the entry exists.
+func TestFakeLose(t *testing.T) {
+	lose := true
+	fw, c := setup(t, opnsensetest.Config{Lose: func(method, path string) bool {
+		return lose && method == "POST" && strings.HasSuffix(path, "/addNeighbor")
+	}})
+	e, _ := c.Entries(neighbors)
+	_, err := e.Add(context.Background(), opnsense.Values{"address": "192.0.2.1"})
+	if !errors.Is(err, opnsense.ErrOutcomeUnknown) || len(fw.Entries(neighbors)) != 1 {
+		t.Errorf("lost answer: %v, %d entries", err, len(fw.Entries(neighbors)))
+	}
+}
+
 // TestFakeComputed: a field a write endpoint fills itself (the data's
 // computed, as a timestamp) gets another value on each write.
 func TestFakeComputed(t *testing.T) {

@@ -77,6 +77,10 @@ type Config struct {
 	// without doing anything: a request the firewall failed. It is called
 	// for each request, so a test can let a later one succeed.
 	Fail func(method, path string) bool
+	// Lose, if set and true for a request, does it and then answers HTTP
+	// 502 instead of the result: a change whose answer was lost on the way
+	// (ErrOutcomeUnknown). Called for each request.
+	Lose func(method, path string) bool
 }
 
 // Firewall is a running fake.
@@ -395,7 +399,12 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 		default:
 			continue
 		}
-		reply(f.handle(rt, arg, body))
+		out := f.handle(rt, arg, body)
+		if f.cfg.Lose != nil && f.cfg.Lose(r.Method, r.URL.Path) {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		reply(out)
 		return
 	}
 	for _, st := range f.res {
