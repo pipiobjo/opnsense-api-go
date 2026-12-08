@@ -211,7 +211,10 @@ value as stored, the read-back after a write compares with it, and
 drift. A conversion the data does not describe is `FieldInfo.CustomWrite`.
 
 `Info()` describes a resource in the firewall's version, as copies a
-consumer may keep: whether an entry can be changed in place
+consumer may keep: whether the firewall's version is outside the data
+(`OutsideData`: a newer series or an older package, read with the nearest
+data, writes refused, so its verification result is not this version's),
+whether an entry can be changed in place
 (`Updatable`: the version has a set operation; OPNsense's cron jobs have a
 hand-written one the data does not describe, so they can only be added
 and deleted), each field's type and kind, whether it is required,

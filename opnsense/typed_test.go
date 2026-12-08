@@ -24,6 +24,9 @@ func TestReadOnlyPackageRefusesWrites(t *testing.T) {
 	if _, err := n.List(ctx); err != nil {
 		t.Errorf("reading must work: %v", err)
 	}
+	if !n.Info().OutsideData {
+		t.Error("Info.OutsideData: false for a package older than the data")
+	}
 	f.nbrs["00000000-0000-4000-8000-000000000099"] = map[string]string{"enabled": "1", "address": "192.0.2.9", "description": "", "pollinterval": "", "priority": ""}
 	id := "00000000-0000-4000-8000-000000000099"
 	var ro *ErrReadOnly
@@ -104,6 +107,13 @@ func TestTypedErrors(t *testing.T) {
 		var ro *ErrReadOnly
 		if _, err := n.Add(ctx, Values{"address": "192.0.2.10"}); !errors.As(err, &ro) {
 			t.Errorf("Add on a newer series: %v, want ErrReadOnly", err)
+		}
+		if !n.Info().OutsideData {
+			t.Error("Info.OutsideData: false on a newer series")
+		}
+		ro2, _ := connect(t, newFake(t), func(c *Config) { c.ReadOnly = true })
+		if n2, _ := ro2.Entries(neighbors); n2.Info().OutsideData {
+			t.Error("Info.OutsideData: true in read-only mode on a version in the data")
 		}
 		// with Refuse it stays a typed error
 		var e *ErrSeriesNotInData

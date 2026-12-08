@@ -220,6 +220,12 @@ type Info struct {
 	// call (Entries.Apply or Settings.Apply of any of them).
 	Apply     string
 	ApplyMore []string
+	// OutsideData: the firewall's version is outside the data (a newer
+	// series, or a package older than every version of its series): it is
+	// read with the nearest data, writes are refused, and Verified is that
+	// data's result, not one for this version. A consumer shows it as not
+	// verified (the provider's review board RB-23).
+	OutsideData bool
 	// Updatable: the version has a set operation, so an entry can be
 	// changed in place; false when it can only be added and deleted (a
 	// set the data does not describe, as the hand-written one of
@@ -260,7 +266,8 @@ func (s *Settings) Info() Info { return s.b.info() }
 func (b *bound) info() Info {
 	in := Info{ID: b.id, Kind: b.res.Kind, Package: b.pkg, Version: b.version,
 		SharedWith: slices.Clone(b.res.SharedWith), ReadOnly: b.readOnly, Apply: b.api.Apply,
-		ApplyMore: slices.Clone(b.api.ApplyMore), Updatable: b.api.Operations["set"] != nil, Fields: map[string]FieldInfo{}}
+		ApplyMore: slices.Clone(b.api.ApplyMore), Updatable: b.api.Operations["set"] != nil, OutsideData: b.readOnly != "",
+		Fields: map[string]FieldInfo{}}
 	if b.c.cfg.ReadOnly {
 		in.ReadOnly = readOnlyModeReason
 	}
