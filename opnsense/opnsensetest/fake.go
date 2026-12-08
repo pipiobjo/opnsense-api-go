@@ -34,6 +34,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -87,6 +88,7 @@ type Firewall struct {
 	routes []route
 	res    map[string]*store // resource id -> data
 	next   int
+	stamp  int // writes so far: the value of computed fields
 	calls  []string
 	apply  map[string]int
 }
@@ -112,6 +114,9 @@ type route struct {
 	// as bind's addPrimaryDomain sets type "primary"); a family's search
 	// lists only the entries that have its add's values
 	forced, filter map[string]string
+	// the fields this endpoint fills itself (Operation.Computed, d_nat's
+	// updated.time on 26.1): a new value on each write
+	computed []string
 }
 
 // New starts a fake with the resources of the given versions and stops it
@@ -176,7 +181,7 @@ func New(t testing.TB, cfg Config) *Firewall {
 			}
 			for name, op := range api.Operations {
 				for _, m := range op.Methods {
-					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name, forced: op.Forced}
+					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name, forced: op.Forced, computed: op.Computed}
 					if name == "search" {
 						rt.filter = filter
 					}
@@ -487,6 +492,14 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 		}
 		for k, v := range rt.forced {
 			target[k] = v // the endpoint's own values win, as in OPNsense
+		}
+		f.stamp++
+		for _, k := range rt.computed {
+			// as a timestamp: another value on each write; free-form
+			// fields only, the value would not be a valid option or boolean
+			if fl := st.fields[k]; fl != nil && fl.ReadShape != "select" && fl.Type != "BooleanField" {
+				target[k] = strconv.Itoa(1767225600 + f.stamp)
+			}
 		}
 		if bad := f.validate(st, target, before, creating, wrapper); len(bad) > 0 {
 			return map[string]any{"result": "failed", "validations": bad}

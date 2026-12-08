@@ -276,6 +276,35 @@ func TestFakeFail(t *testing.T) {
 	}
 }
 
+// TestFakeComputed: a field a write endpoint fills itself (the data's
+// computed, as a timestamp) gets another value on each write.
+func TestFakeComputed(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range data.Docs["os-frr"].Resources[neighbors].API {
+		for _, op := range []string{"add", "set"} {
+			a.Operations[op].Computed = []string{"pollinterval"}
+		}
+	}
+	_, c := setup(t, opnsensetest.Config{Data: data})
+	e, _ := c.Entries(neighbors)
+	ctx := context.Background()
+	id, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := e.Get(ctx, id)
+	if err := e.Set(ctx, id, opnsense.Values{"address": "192.0.2.2"}); err != nil {
+		t.Fatal(err)
+	}
+	second, _ := e.Get(ctx, id)
+	if first["pollinterval"] == nil || first["pollinterval"] == second["pollinterval"] {
+		t.Errorf("computed field after add %v, after set %v", first["pollinterval"], second["pollinterval"])
+	}
+}
+
 // TestApplyMore: a resource with further apply actions (the data's
 // apply_more, Unbound's blocklists: dnsbl) is activated by its apply
 // endpoint and then by them, in order; a failing further action is the
