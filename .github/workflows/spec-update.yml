@@ -27,7 +27,10 @@
 # proposes it afresh, and the job stays red.
 #
 # A failure notifies nobody. watchdog.yml opens the one "needs-you" issue
-# when this workflow has not succeeded for 7 days, and closes it again.
+# when the spec has a data release or a promoted commit this repository
+# has not pinned for 7 days (alerts.sh condition "pin": the job is green
+# on days without a new proposal, so it never goes stale), or when this
+# workflow has not succeeded for 7 days, and closes it again.
 #
 # Schedule: daily while the client is pre-release; weekly or monthly once
 # a stable version is released (change the cron line, ADR 0002).

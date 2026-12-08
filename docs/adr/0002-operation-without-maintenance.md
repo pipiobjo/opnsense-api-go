@@ -101,7 +101,11 @@ back every write.
    promoted commits publish"; its `main` accepts direct pushes); a failed
    pin run is run again once automatically, a second failure deletes the
    branch so the next day proposes the pin afresh, and the job stays red
-   until a pin passes; after 7 days the watchdog reports it. The VM logs
+   until a pin passes. It is green again on the days without a new
+   proposal, so it never goes stale: since 2026-12-08 the watchdog
+   reports a data release or spec commit not pinned for 7 days instead
+   (alerts.sh condition `pin`, review board RB-01; the claim "after 7 days
+   the watchdog reports it" was wrong before). The VM logs
    of a failed run are kept 14 days, longer than that. The Dependabot
    upkeep is its own job, so a failed pin does not stop it. Before the
    automation, eight pin updates in three days were made by hand.
