@@ -57,18 +57,18 @@ func (s *Settings) Fields() map[string]*capability.Field {
 	return cloneFields(s.b.res.FieldsFor(s.b.frag))
 }
 
-// Apply calls the apply endpoint of this resource, whether or not this
-// Client saved a change: a change saved by an earlier process (whose apply
+// Apply calls the apply endpoint of this resource and its further actions
+// (Info.ApplyMore), whether or not this Client saved a change: a change saved by an earlier process (whose apply
 // failed or never ran) must still be activatable. A resource without an
 // apply endpoint is active when saved; then nothing is sent.
 func (e *Entries) Apply(ctx context.Context) error {
-	return e.b.c.applyEndpoint(ctx, e.b.api.Apply, true)
+	return e.b.c.applyEndpoint(ctx, e.b.activation(), true)
 }
 
 // Apply calls the apply endpoint of this resource unconditionally (see
 // Entries.Apply).
 func (s *Settings) Apply(ctx context.Context) error {
-	return s.b.c.applyEndpoint(ctx, s.b.api.Apply, true)
+	return s.b.c.applyEndpoint(ctx, s.b.activation(), true)
 }
 
 // Entry IDs are usually UUIDs, but not always: interface assignments use
@@ -110,13 +110,13 @@ func (e *Entries) Add(ctx context.Context, v Values) (string, error) {
 	}
 	defer unlock()
 	var resp map[string]any
-	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.api.Apply); err != nil {
+	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
 		return "", err
 	}
 	if err := b.result(resp, "saved", "add", ""); err != nil {
 		return "", err
 	}
-	b.c.markPending(b.api.Apply)
+	b.c.markPending(b.activation())
 	id, _ := resp["uuid"].(string)
 	if checkID(id) != nil {
 		// "saved" without a usable id: the entry was probably created
@@ -124,7 +124,7 @@ func (e *Entries) Add(ctx context.Context, v Values) (string, error) {
 	}
 	rb := b.readBack(ctx, id, sent, op)
 	unlock() // an apply can take minutes; other changes to the model need not wait
-	return id, b.c.finish(ctx, b.api.Apply, rb)
+	return id, b.c.finish(ctx, b.activation(), rb)
 }
 
 // Get reads one entry; ErrNotFound if it does not exist. With an
@@ -179,16 +179,16 @@ func (e *Entries) Set(ctx context.Context, id string, v Values) error {
 		return err
 	}
 	var resp map[string]any
-	if err := b.c.post(ctx, b.path(op, id), map[string]any{b.wrapper(op): body}, &resp, b.api.Apply); err != nil {
+	if err := b.c.post(ctx, b.path(op, id), map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
 		return err
 	}
 	if err := b.result(resp, "saved", "set", id); err != nil {
 		return err
 	}
-	b.c.markPending(b.api.Apply)
+	b.c.markPending(b.activation())
 	rb := b.readBack(ctx, id, sent, op)
 	unlock()
-	return b.c.finish(ctx, b.api.Apply, rb)
+	return b.c.finish(ctx, b.activation(), rb)
 }
 
 // Delete removes an entry and confirms it is gone; ErrNotFound if it did
@@ -214,7 +214,7 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 	// returns before it, so drop what Get remembers
 	b.c.forgetIDs(b.id)
 	var resp map[string]any
-	if err := b.c.post(ctx, b.path(op, id), nil, &resp, b.api.Apply); err != nil {
+	if err := b.c.post(ctx, b.path(op, id), nil, &resp, b.activation()); err != nil {
 		return err
 	}
 	if r, _ := resp["result"].(string); r == "not found" {
@@ -225,7 +225,7 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 			return err
 		}
 	} // else: the endpoint answers nothing; the check below decides
-	b.c.markPending(b.api.Apply)
+	b.c.markPending(b.activation())
 	var confirm error
 	if _, _, err := b.exists(ctx, id, false); !errors.Is(err, ErrNotFound) {
 		if err == nil {
@@ -235,7 +235,7 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 		}
 	}
 	unlock()
-	return b.c.finish(ctx, b.api.Apply, confirm)
+	return b.c.finish(ctx, b.activation(), confirm)
 }
 
 // Toggle enables or disables an entry through the resource's toggle
@@ -277,10 +277,10 @@ func (e *Entries) Toggle(ctx context.Context, id string, enabled bool) error {
 		}
 	}
 	var resp map[string]any
-	if err := b.c.post(ctx, p, nil, &resp, b.api.Apply); err != nil {
+	if err := b.c.post(ctx, p, nil, &resp, b.activation()); err != nil {
 		return err
 	}
-	b.c.markPending(b.api.Apply) // the toggle reached the firewall
+	b.c.markPending(b.activation()) // the toggle reached the firewall
 	// the entry decides, not the answer
 	wantWire := map[bool]string{true: "1", false: "0"}[enabled]
 	var check error
@@ -288,7 +288,7 @@ func (e *Entries) Toggle(ctx context.Context, id string, enabled bool) error {
 		after, err := b.getObject(ctx, id)
 		if err != nil {
 			unlock()
-			return b.c.finish(ctx, b.api.Apply, fmt.Errorf("opnsense: %s %s: reading back after the toggle: %w", b.id, id, err))
+			return b.c.finish(ctx, b.activation(), fmt.Errorf("opnsense: %s %s: reading back after the toggle: %w", b.id, id, err))
 		}
 		got, _ := lookup(after, "enabled")
 		if s, _ := got.(string); s != wantWire {
@@ -299,7 +299,7 @@ func (e *Entries) Toggle(ctx context.Context, id string, enabled bool) error {
 		check = &ErrUnexpectedAnswer{Resource: b.id, Operation: "toggle", ID: id, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
 	}
 	unlock()
-	return b.c.finish(ctx, b.api.Apply, check)
+	return b.c.finish(ctx, b.activation(), check)
 }
 
 // List returns the IDs of all entries, in one request.
@@ -439,16 +439,16 @@ func (s *Settings) Set(ctx context.Context, v Values) error {
 	}
 	defer unlock()
 	var resp map[string]any
-	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.api.Apply); err != nil {
+	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
 		return err
 	}
 	if err := b.result(resp, "saved", "set", ""); err != nil {
 		return err
 	}
-	b.c.markPending(b.api.Apply)
+	b.c.markPending(b.activation())
 	rb := b.readBack(ctx, "", sent, op)
 	unlock()
-	return b.c.finish(ctx, b.api.Apply, rb)
+	return b.c.finish(ctx, b.activation(), rb)
 }
 
 // ---------------------------------------------------------------- helpers
@@ -1105,7 +1105,7 @@ func (b *bound) result(resp map[string]any, want, op, id string) error {
 		}
 		return e
 	}
-	b.c.markPending(b.api.Apply)
+	b.c.markPending(b.activation())
 	return &ErrUnexpectedAnswer{Resource: b.id, Operation: op, ID: id, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
 }
 

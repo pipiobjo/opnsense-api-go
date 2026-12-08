@@ -129,11 +129,14 @@ type Resource struct {
 
 // API is how a resource is addressed in some fragments.
 type API struct {
-	In         In                    `json:"in"`
-	Model      string                `json:"model"`
-	ModelPath  string                `json:"model_path,omitempty"`
-	Wrapper    string                `json:"wrapper,omitempty"`
-	Apply      string                `json:"apply,omitempty"`
+	In        In     `json:"in"`
+	Model     string `json:"model"`
+	ModelPath string `json:"model_path,omitempty"`
+	Wrapper   string `json:"wrapper,omitempty"`
+	Apply     string `json:"apply,omitempty"`
+	// ApplyMore: further service actions that activate changes, called
+	// after Apply in this order (the data's ADR 0024)
+	ApplyMore  []string              `json:"apply_more,omitempty"`
 	Operations map[string]*Operation `json:"operations"`
 	// Gaps of the stored data as a whole; "custom-save": the model saves
 	// through its own code, or the entries are converted on the way, so
@@ -669,18 +672,21 @@ var opCommands = map[string][]string{
 }
 
 var (
-	segment = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
-	applyRe = regexp.MustCompile(`^/api/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)/(reconfigure|apply)$`)
+	segment  = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+	applyRe  = regexp.MustCompile(`^/api/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)/(reconfigure|apply)$`)
+	actionRe = regexp.MustCompile(`^/api/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)$`)
 )
 
 // checkPaths holds the paths of a resource to the shape of an OPNsense MVC
 // resource, because the data decides which requests are sent with the
 // user's API key: every operation is /api/<module>/<controller>/<command>
 // with the module and controller of the resource's identifier and a
-// command that fits the operation, and the apply endpoint is
-// /api/<module>/service|<controller>/reconfigure|apply. Data that names
-// any other path (for example /api/core/firmware/poweroff as an "add") is
-// refused as a whole.
+// command that fits the operation, the apply endpoint is
+// /api/<module>/<controller>|service|<x>service/reconfigure|apply (a
+// service controller of the module, as maltrail's serverservice), and a
+// further action /api/<module>/service|<x>service/<command>. Data that
+// names any other path (for example /api/core/firmware/poweroff as an
+// "add") is refused as a whole.
 func checkPaths(id string, a *API) []error {
 	var errs []error
 	base, _, _ := strings.Cut(id, "#")
@@ -706,10 +712,20 @@ func checkPaths(id string, a *API) []error {
 			errs = append(errs, fmt.Errorf("operation %s: command %q does not fit the operation", op, cmd))
 		}
 	}
+	service := func(c string) bool { return strings.HasSuffix(c, "service") }
 	if a.Apply != "" {
 		m := applyRe.FindStringSubmatch(a.Apply)
-		if m == nil || m[1] != module || (m[2] != "service" && m[2] != controller) {
-			errs = append(errs, fmt.Errorf("apply endpoint %q is not /api/%s/service|%s/reconfigure|apply", a.Apply, module, controller))
+		if m == nil || m[1] != module || (m[2] != controller && !service(m[2])) {
+			errs = append(errs, fmt.Errorf("apply endpoint %q is not /api/%s/%s|<x>service/reconfigure|apply", a.Apply, module, controller))
+		}
+	}
+	if len(a.ApplyMore) > 0 && a.Apply == "" {
+		errs = append(errs, fmt.Errorf("further apply actions without an apply endpoint"))
+	}
+	for _, p := range a.ApplyMore {
+		m := actionRe.FindStringSubmatch(p)
+		if m == nil || m[1] != module || !service(m[2]) {
+			errs = append(errs, fmt.Errorf("further apply action %q is not /api/%s/<x>service/<command>", p, module))
 		}
 	}
 	return errs

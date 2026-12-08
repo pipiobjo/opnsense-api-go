@@ -299,8 +299,10 @@ func TestCheckFindsBrokenReferences(t *testing.T) {
 // Claim (SECURITY.md, requirement Q2): the data cannot make the client
 // send a request outside the resource's own controller. Operation paths are
 // /api/<module>/<controller>/<command> of the resource's identifier with a
-// command that fits the operation; apply endpoints are the module's service
-// or the resource's controller, reconfigure or apply.
+// command that fits the operation; apply endpoints are a service controller
+// of the module (service, or one named <x>service: maltrail's
+// serverservice) or the resource's controller, reconfigure or apply;
+// further apply actions are commands of a service controller of the module.
 func TestCheckRefusesForeignPaths(t *testing.T) {
 	set := func(id string, a *API) *Set {
 		return &Set{Catalog: &Catalog{}, Docs: map[string]*Doc{
@@ -326,6 +328,9 @@ func TestCheckRefusesForeignPaths(t *testing.T) {
 			"del", "/api/unbound/settings/delHostOverride", "toggle", "/api/unbound/settings/toggleHostOverride")}},
 		{"acmeclient/accounts#accounts.account", &API{Apply: "/api/acmeclient/accounts/apply", Operations: ops("set", "/api/acmeclient/accounts/update")}},
 		{"kea/dhcpv4@v4", &API{Operations: ops("x-future", "/api/kea/dhcpv4/anything")}},
+		{"maltrail/server", &API{Apply: "/api/maltrail/serverservice/reconfigure", Operations: ops("get", "/api/maltrail/server/get")}},
+		{"unbound/settings#dnsbl.blocklist", &API{Apply: "/api/unbound/service/reconfigure", ApplyMore: []string{"/api/unbound/service/dnsbl"},
+			Operations: ops("get", "/api/unbound/settings/getBlocklist")}},
 	}
 	for _, g := range good {
 		if err := set(g.id, g.a).Check(); err != nil {
@@ -341,6 +346,12 @@ func TestCheckRefusesForeignPaths(t *testing.T) {
 		"apply in another module":      {Apply: "/api/core/service/reconfigure", Operations: ops()},
 		"apply in another controller":  {Apply: "/api/unbound/other/reconfigure", Operations: ops()},
 		"apply with another command":   {Apply: "/api/unbound/service/restart", Operations: ops()},
+		"further action without apply": {ApplyMore: []string{"/api/unbound/service/dnsbl"}, Operations: ops()},
+		"further action elsewhere":     {Apply: "/api/unbound/service/reconfigure", ApplyMore: []string{"/api/core/service/dnsbl"}, Operations: ops()},
+		"further action of a non-service controller": {Apply: "/api/unbound/service/reconfigure",
+			ApplyMore: []string{"/api/unbound/settings/delHostOverride"}, Operations: ops()},
+		"further action with an extra segment": {Apply: "/api/unbound/service/reconfigure",
+			ApplyMore: []string{"/api/unbound/service/dnsbl/x"}, Operations: ops()},
 	}
 	for name, a := range bad {
 		if err := set(id, a).Check(); err == nil {

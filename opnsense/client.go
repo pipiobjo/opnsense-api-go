@@ -530,7 +530,9 @@ func (c *Client) forgetIDs(resource string) {
 	c.mu.Unlock()
 }
 
-// Pending lists the apply endpoints that Apply would call.
+// Pending lists the activations Apply would run: an apply endpoint, with
+// the further actions of its resource (Info.ApplyMore) after it, separated
+// by spaces.
 func (c *Client) Pending() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -561,9 +563,24 @@ func (c *Client) Apply(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// applyEndpoint calls one apply endpoint: if it is pending, or always with
-// force. A mutation that is saved while the call runs keeps the endpoint
-// pending: the generation is compared, not just cleared.
+// activation: the endpoints that activate saved changes of a resource, in
+// order (API.Apply, then API.ApplyMore), joined by spaces: the unit that
+// Apply, the pending list and AutoApply work on; "" without an apply
+// endpoint. Resources with the same apply endpoint but other further
+// actions are separate activations.
+func activation(a *capability.API) string {
+	if a == nil || a.Apply == "" {
+		return ""
+	}
+	return strings.Join(append([]string{a.Apply}, a.ApplyMore...), " ")
+}
+
+func (b *bound) activation() string { return activation(b.api) }
+
+// applyEndpoint runs one activation (activation): if it is pending, or
+// always with force; its endpoints in order, stopping at the first that
+// fails. A mutation that is saved while the call runs keeps it pending:
+// the generation is compared, not just cleared.
 func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error {
 	if c.cfg.ReadOnly {
 		return &ErrReadOnly{Resource: p, Reason: readOnlyModeReason, Mode: true}
@@ -582,12 +599,14 @@ func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error 
 	if !ok && !force {
 		return nil
 	}
-	var resp map[string]any
-	if err := c.t.Post(ctx, p, nil, &resp, c.cfg.ApplyTimeout); err != nil {
-		return &ErrApply{Endpoint: p, Err: err}
-	}
-	if !applyOK(resp) {
-		return &ErrApply{Endpoint: p, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
+	for _, ep := range strings.Fields(p) {
+		var resp map[string]any
+		if err := c.t.Post(ctx, ep, nil, &resp, c.cfg.ApplyTimeout); err != nil {
+			return &ErrApply{Endpoint: ep, Err: err}
+		}
+		if !applyOK(resp) {
+			return &ErrApply{Endpoint: ep, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
+		}
 	}
 	c.mu.Lock()
 	if cur, ok := c.pending[p]; ok && cur == gen {

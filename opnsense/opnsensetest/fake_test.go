@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -249,6 +250,45 @@ func TestFakeFailApply(t *testing.T) {
 	fail = false
 	if err := e.Apply(ctx); err != nil || fw.Applied(ea.Endpoint) != 1 {
 		t.Errorf("later activation: %v, applied %d", err, fw.Applied(ea.Endpoint))
+	}
+}
+
+// TestApplyMore: a resource with further apply actions (the data's
+// apply_more, Unbound's blocklists: dnsbl) is activated by its apply
+// endpoint and then by them, in order; a failing further action is the
+// activation error, naming its endpoint; Info shows them.
+func TestApplyMore(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const more = "/api/quagga/service/diag"
+	for _, a := range data.Docs["os-frr"].Resources[neighbors].API {
+		a.ApplyMore = []string{more}
+	}
+	failMore := false
+	fw, c := setup(t, opnsensetest.Config{Data: data, FailApply: func(p string) bool { return failMore && p == more }})
+	e, _ := c.Entries(neighbors)
+	if in := e.Info(); !slices.Equal(in.ApplyMore, []string{more}) {
+		t.Fatalf("Info.ApplyMore %v", in.ApplyMore)
+	}
+	ctx := context.Background()
+	if _, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1"}); err != nil {
+		t.Fatal(err)
+	}
+	apply := e.Info().Apply
+	if fw.Applied(apply) != 1 || fw.Applied(more) != 1 {
+		t.Errorf("applied: %s %d, %s %d", apply, fw.Applied(apply), more, fw.Applied(more))
+	}
+	calls := fw.Calls()
+	if i, j := slices.Index(calls, "POST "+apply), slices.Index(calls, "POST "+more); i < 0 || j < i {
+		t.Errorf("order of the activation: %v", calls)
+	}
+	failMore = true
+	_, err = e.Add(ctx, opnsense.Values{"address": "192.0.2.2"})
+	var ea *opnsense.ErrApply
+	if !errors.As(err, &ea) || ea.Endpoint != more {
+		t.Errorf("a failing further action: %v", err)
 	}
 }
 

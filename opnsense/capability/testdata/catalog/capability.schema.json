@@ -166,6 +166,7 @@
         "model_path": {"type": "string"},
         "wrapper": {"type": "string"},
         "apply": {"type": "string", "pattern": "^/api/"},
+        "apply_more": {"type": "array", "items": {"type": "string", "pattern": "^/api/"}, "description": "further service actions that activate changes, called after apply in this order"},
         "operations": {
           "type": "object",
           "propertyNames": {"enum": ["get", "set", "search", "add", "del", "toggle"]},

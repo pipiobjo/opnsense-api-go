@@ -265,7 +265,10 @@ anything else is refused before a request is built.
 
 `Apply` activates the changes this `Client` saved (its pending list);
 `Entries.Apply` and `Settings.Apply` call the apply endpoint of one
-resource unconditionally. The pending list lives only in the process: after
+resource unconditionally. Some resources need further service actions
+after it (`Info.ApplyMore`: Unbound's blocklists `dnsbl`, its settings
+`reconfigureGeneral`); every activation runs them in order, and a failing
+one is the `*ErrApply`. The pending list lives only in the process: after
 a failed apply, a new process (the next provider run) has nothing pending,
 so it must call `Entries.Apply` or `Settings.Apply` for the resources it
 manages to activate what an earlier run saved. When to apply in a provider:

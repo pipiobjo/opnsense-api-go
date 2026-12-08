@@ -382,7 +382,7 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, st := range f.res {
-		if st.api.Apply == p && r.Method == http.MethodPost {
+		if (st.api.Apply == p || slices.Contains(st.api.ApplyMore, p)) && r.Method == http.MethodPost {
 			if f.cfg.FailApply != nil && f.cfg.FailApply(p) {
 				reply(map[string]any{"status": "failed"})
 				return
