@@ -77,6 +77,8 @@ func TestSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// the resource shares its stored data with another one
+	s.Docs["os-frr"].Resources[neighbors].SharedWith = []string{"quagga/other"}
 	// one older variant of a field becomes write-only: the union hides it
 	for _, v := range s.Docs["os-frr"].Resources[neighbors].Fields["description"] {
 		v.WriteOnly = true
@@ -89,6 +91,9 @@ func TestSchemas(t *testing.T) {
 	by := map[string]Schema{}
 	for _, x := range list {
 		by[x.ID] = x
+	}
+	if got := by[neighbors].SharedWith; !reflect.DeepEqual(got, []string{"quagga/other"}) {
+		t.Errorf("SharedWith %v", got)
 	}
 	nw := by["quagga/ospfsettings#networks.network"]
 	if nw.Kind != "entries" || !reflect.DeepEqual(nw.Packages, []string{"os-frr"}) {

@@ -44,11 +44,14 @@ func (c *Client) Resources() []Info {
 // decides instead of a silent pick. Secret and WriteOnly are true if any
 // variant has them.
 type Schema struct {
-	ID        string
-	Kind      string   // "settings" or "entries"
-	Packages  []string // packages that define it, e.g. ["os-frr"]
-	Fields    map[string]FieldInfo
-	Conflicts []Conflict
+	ID       string
+	Kind     string   // "settings" or "entries"
+	Packages []string // packages that define it, e.g. ["os-frr"]
+	// SharedWith: other resources that address the same stored data, in
+	// any package (Info.SharedWith); manage such data through one of them
+	SharedWith []string
+	Fields     map[string]FieldInfo
+	Conflicts  []Conflict
 }
 
 // Conflict: the variants of one field differ in a way that changes how a
@@ -98,6 +101,12 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 				return nil, fmt.Errorf("opnsense: %s is %s in one package and %s in %s", id, s.Kind, r.Kind, pkg)
 			}
 			s.Packages = append(s.Packages, pkg)
+			for _, o := range r.SharedWith {
+				if !slices.Contains(s.SharedWith, o) {
+					s.SharedWith = append(s.SharedWith, o)
+				}
+			}
+			slices.Sort(s.SharedWith)
 			for name, fvs := range r.Fields {
 				for _, f := range fvs {
 					x := &variant{f: f, order: -1, oldest: int(^uint(0) >> 1),
