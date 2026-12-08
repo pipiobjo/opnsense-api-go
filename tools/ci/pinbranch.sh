@@ -19,6 +19,10 @@
 #   PIN_WORKFLOW  the workflow whose run on the branch decides (ci.yml)
 #   PIN_CODEQL    1: start codeql.yml for the pull request (a pull request
 #                 opened by the job token starts no workflow itself)
+#   PIN_BASE      optional: the commit of main the new files were computed
+#                 on; when main changed any of PIN_FILES since, nothing is
+#                 proposed (the next run computes them afresh), so a change
+#                 made on main in between is not overwritten
 #
 # propose: the branch is PIN_PREFIX/PIN_KEY-<main>. A branch of the prefix
 # made on another main or for another key is closed and deleted. Without
@@ -73,6 +77,16 @@ propose() {
     echo "removed $old"
   done
   if ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+    if [ -n "${PIN_BASE:-}" ] && [ "$PIN_BASE" != "$base" ]; then
+      [[ "$PIN_BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PIN_BASE is not a commit: $PIN_BASE"; return 1; }
+      local moved
+      moved=$(gh api "repos/$GITHUB_REPOSITORY/compare/$PIN_BASE...$base" --jq '.files[].filename' |
+        grep -xF -f <(tr ' ' '\n' <<<"$PIN_FILES") || true)
+      if [ -n "$moved" ]; then
+        summary "main changed $(tr '\n' ' ' <<<"$moved")since the new files were computed on ${PIN_BASE:0:12}; nothing proposed, the next run computes them afresh"
+        return 0
+      fi
+    fi
     bash -c "$PIN_APPLY"
     read -ra files <<<"$PIN_FILES"
     git add -- "${files[@]}"

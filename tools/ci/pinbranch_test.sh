@@ -115,6 +115,25 @@ out=$(KEY=k3 PIN_APPLY=true run propose)
 check "nothing changed: nothing pinned" "$out" "nothing to pin"
 check "nothing changed: no branch" "$(git ls-remote origin)" "spec-pin/k3" absent
 
+# PIN_BASE (review board RB-31): files computed on an older main are not
+# copied over a main that changed them since (the fake gh answers the
+# compare with the changed file names)
+old_base=0123456789abcdef0123456789abcdef01234567
+cp "$STATE/compare" "$STATE/compare.keep" 2>/dev/null || true
+printf 'main.go\n' > "$STATE/compare"
+out=$(KEY=k5 PIN_BASE=$old_base run propose)
+check "base moved, pinned files untouched: proposed" "$(git ls-remote origin)" "spec-pin/k5"
+check "base moved: compared from the base" "$(calls)" "gh api repos/o/r/compare/$old_base...$base"
+printf 'pin/b\n' > "$STATE/compare"
+out=$(KEY=k6 PIN_BASE=$old_base run propose)
+check "main changed a pinned file since: nothing proposed" "$out" "nothing proposed, the next run computes them afresh"
+check "main changed a pinned file since: no branch" "$(git ls-remote origin)" "spec-pin/k6" absent
+out=$(KEY=k7 PIN_BASE=$base run propose)
+check "base is main: no compare, proposed" "$(git ls-remote origin)" "spec-pin/k7"
+out=$(KEY=k8 PIN_BASE=nope run propose)
+check "a base that is no commit: refused" "$out" "PIN_BASE is not a commit"
+mv "$STATE/compare.keep" "$STATE/compare" 2>/dev/null || rm -f "$STATE/compare"
+
 out=$(run bogus)
 check "unknown command: usage" "$out" "pinbranch.sh exited 2"
 

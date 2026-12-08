@@ -112,7 +112,9 @@ The pins on the spec move without a person through
 the same script from this module). `tools/ci/pinbranch_test.sh` runs it
 against a local repository as origin and a fake `gh`: a new state is
 committed by the workflow bot to its own branch, CI started there and a
-pull request opened with auto-merge; a running CI waits; a passed one is
+pull request opened with auto-merge; files computed on an older `main`
+(`PIN_BASE`) are not proposed when `main` changed one of them since (the
+provider's data job computes them hours before it pins); a running CI waits; a passed one is
 merged on the tested commit only when the branch is one commit on `main`
 that changes the pinned files only; a failed one runs its failed jobs
 once more and is deleted after a second failure; a branch for another
