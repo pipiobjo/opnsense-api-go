@@ -14,6 +14,8 @@ check() { # check NAME TEXT PATTERN
 }
 
 export STATE="$T/state" REPO=o/r
+# an annotated tag needs an identity; a CI runner has none
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 mkdir -p "$STATE" "$T/bin"
 cat > "$T/bin/gh" <<'GH'
 #!/usr/bin/env bash
