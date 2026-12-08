@@ -427,6 +427,13 @@ func TestFakeAllPlugins(t *testing.T) {
 	if v := c.Instance().Plugins["os-frr"]; v == "" {
 		t.Fatalf("os-frr not installed: %v", c.Instance().Plugins)
 	}
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rp := opnsensetest.ReleasePlugins(data, c.Instance().Core); !reflect.DeepEqual(rp, c.Instance().Plugins) {
+		t.Errorf("ReleasePlugins %v, installed %v", rp, c.Instance().Plugins)
+	}
 	if _, err := c.Entries(neighbors); err != nil {
 		t.Errorf("a plugin resource is not available: %v", err)
 	}

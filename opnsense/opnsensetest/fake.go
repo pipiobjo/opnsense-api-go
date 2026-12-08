@@ -123,7 +123,7 @@ func New(t testing.TB, cfg Config) *Firewall {
 		cfg.Interfaces = []string{"lan", "wan", "opt1"}
 	}
 	if cfg.Plugins == nil && cfg.AllPlugins {
-		cfg.Plugins = allPlugins(cfg.Data, cfg.Core)
+		cfg.Plugins = ReleasePlugins(cfg.Data, cfg.Core)
 	}
 	rs, err := cfg.Data.Resolve(cfg.Core, cfg.Plugins, capability.AssumeNewestInSeries)
 	if err != nil {
@@ -189,9 +189,11 @@ func New(t testing.TB, cfg Config) *Firewall {
 	return f
 }
 
-// allPlugins: the plugins of the current composition of the release of
-// core, each at the newest version of its fragment.
-func allPlugins(d *capability.Set, core string) map[string]string {
+// ReleasePlugins: the plugins of the release of core in the data (its
+// current composition), with the version each was built from; the
+// plugins a test VM with every plugin of that release has. The core
+// ("opnsense") is not one of them.
+func ReleasePlugins(d *capability.Set, core string) map[string]string {
 	rel := core
 	if i := strings.IndexAny(rel, "_p"); i > 0 {
 		rel = rel[:i]
