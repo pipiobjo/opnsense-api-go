@@ -57,6 +57,9 @@ func TestInfo(t *testing.T) {
 	if in.Apply != "/api/quagga/service/reconfigure" {
 		t.Errorf("Apply: %q", in.Apply)
 	}
+	if !in.Updatable {
+		t.Error("Updatable: false, the data has a set operation")
+	}
 	if len(in.SharedWith) != 1 || in.SharedWith[0] != "quagga/other" {
 		t.Errorf("SharedWith: %v", in.SharedWith)
 	}
@@ -247,5 +250,25 @@ func TestFieldInfoCase(t *testing.T) {
 	n.List.Ordered = false
 	if fi := fieldInfo("dns", n, nil, nil); fi.Ordered {
 		t.Error("a list whose order the firewall does not keep is ordered")
+	}
+}
+
+// TestInfoUpdatable: without a set operation in the version (a set the
+// data does not describe) Info says the entry cannot be changed in place.
+func TestInfoUpdatable(t *testing.T) {
+	s, err := capability.Load(os.DirFS("capability/testdata/catalog")) // private copy
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range s.Docs["os-frr"].Resources[neighbors].API {
+		delete(a.Operations, "set")
+	}
+	c, err := connect(t, newFake(t), func(cfg *Config) { cfg.Capabilities = s })
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := c.Entries(neighbors)
+	if n.Info().Updatable {
+		t.Error("Updatable: true without a set operation")
 	}
 }

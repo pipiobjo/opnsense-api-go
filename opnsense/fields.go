@@ -220,6 +220,11 @@ type Info struct {
 	// call (Entries.Apply or Settings.Apply of any of them).
 	Apply     string
 	ApplyMore []string
+	// Updatable: the version has a set operation, so an entry can be
+	// changed in place; false when it can only be added and deleted (a
+	// set the data does not describe, as the hand-written one of
+	// OPNsense's cron jobs): a consumer replaces the entry instead.
+	Updatable bool
 	Fields    map[string]FieldInfo
 }
 
@@ -255,7 +260,7 @@ func (s *Settings) Info() Info { return s.b.info() }
 func (b *bound) info() Info {
 	in := Info{ID: b.id, Kind: b.res.Kind, Package: b.pkg, Version: b.version,
 		SharedWith: slices.Clone(b.res.SharedWith), ReadOnly: b.readOnly, Apply: b.api.Apply,
-		ApplyMore: slices.Clone(b.api.ApplyMore), Fields: map[string]FieldInfo{}}
+		ApplyMore: slices.Clone(b.api.ApplyMore), Updatable: b.api.Operations["set"] != nil, Fields: map[string]FieldInfo{}}
 	if b.c.cfg.ReadOnly {
 		in.ReadOnly = readOnlyModeReason
 	}

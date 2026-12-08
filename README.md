@@ -211,7 +211,10 @@ value as stored, the read-back after a write compares with it, and
 drift. A conversion the data does not describe is `FieldInfo.CustomWrite`.
 
 `Info()` describes a resource in the firewall's version, as copies a
-consumer may keep: each field's type and kind, whether it is required,
+consumer may keep: whether an entry can be changed in place
+(`Updatable`: the version has a set operation; OPNsense's cron jobs have a
+hand-written one the data does not describe, so they can only be added
+and deleted), each field's type and kind, whether it is required,
 *runtime-required* (the contract test found the firewall requiring it
 although the model does not say so), write-only (`get` returns it empty,
 so a change made elsewhere cannot be seen; from OPNsense 26.1.8 on a raw
