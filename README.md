@@ -372,8 +372,14 @@ official CycloneDX generator for Go), the unit test coverage report and
 # once a release exists; <tag> is its version, e.g. v1.2.3
 gh release download <tag> -R pipiobjo/opnsense-api-go -D rel && cd rel
 sha256sum -c SHA256SUMS
-gh attestation verify SHA256SUMS --bundle SHA256SUMS.sigstore.json -R pipiobjo/opnsense-api-go
+gh attestation verify SHA256SUMS --bundle SHA256SUMS.sigstore.json -R pipiobjo/opnsense-api-go \
+  --signer-workflow pipiobjo/opnsense-api-go/.github/workflows/release.yml \
+  --source-ref refs/tags/<tag>
 ```
+
+Without `--signer-workflow` and `--source-ref` any workflow of the
+repository that may request an identity token would count as the signer;
+with them only the release workflow for that tag does.
 
 The module depends on the Go standard library only, so the SBOM lists the
 module and the Go release it was built and tested with. Versions below

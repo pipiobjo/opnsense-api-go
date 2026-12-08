@@ -129,5 +129,5 @@ jobs:
           pre=()
           case "$tag" in v0.*|*-*) pre=(--prerelease) ;; esac
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag "${pre[@]}" --title "$tag" \
-            --notes "Go module: \`go get github.com/pipiobjo/opnsense-api-go@$tag\`. Attached: SBOM (CycloneDX 1.6), unit test coverage report, SHA256SUMS, and SHA256SUMS.sigstore.json, its build provenance attestation. Verify: \`sha256sum -c SHA256SUMS\`; provenance: \`gh attestation verify SHA256SUMS --bundle SHA256SUMS.sigstore.json -R $GITHUB_REPOSITORY\`. What is tested: docs/testing.md." \
+            --notes "Go module: \`go get github.com/pipiobjo/opnsense-api-go@$tag\`. Attached: SBOM (CycloneDX 1.6), unit test coverage report, SHA256SUMS, and SHA256SUMS.sigstore.json, its build provenance attestation. Verify: \`sha256sum -c SHA256SUMS\`; provenance (made by release.yml for this tag only): \`gh attestation verify SHA256SUMS --bundle SHA256SUMS.sigstore.json -R $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml --source-ref refs/tags/$tag\`. What is tested: docs/testing.md." \
             out/*
