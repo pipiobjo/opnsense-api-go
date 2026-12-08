@@ -81,6 +81,10 @@ type Config struct {
 	// 502 instead of the result: a change whose answer was lost on the way
 	// (ErrOutcomeUnknown). Called for each request.
 	Lose func(method, path string) bool
+	// Refuse, if set and true for a request, answers {"result": "failed"}
+	// without doing anything: a write the firewall refused (a validation
+	// the data does not describe). Called for each request.
+	Refuse func(method, path string) bool
 }
 
 // Firewall is a running fake.
@@ -398,6 +402,10 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 			arg = strings.TrimPrefix(p, rt.path+"/")
 		default:
 			continue
+		}
+		if f.cfg.Refuse != nil && f.cfg.Refuse(r.Method, r.URL.Path) {
+			reply(map[string]any{"result": "failed", "validations": map[string]string{}})
+			return
 		}
 		out := f.handle(rt, arg, body)
 		if f.cfg.Lose != nil && f.cfg.Lose(r.Method, r.URL.Path) {
