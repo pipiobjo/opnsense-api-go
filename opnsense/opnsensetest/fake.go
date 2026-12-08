@@ -71,6 +71,11 @@ type Config struct {
 	// {"status": "failed"}: the change stays saved, not activated. It is
 	// called for each apply, so a test can let a later one succeed.
 	FailApply func(path string) bool
+	// Fail, if set and true for a request (method and path, e.g. "POST",
+	// "/api/kea/dhcpv4/del_reservation/<id>"), answers it with HTTP 500
+	// without doing anything: a request the firewall failed. It is called
+	// for each request, so a test can let a later one succeed.
+	Fail func(method, path string) bool
 }
 
 // Firewall is a running fake.
@@ -344,6 +349,11 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet && r.Header.Get("Content-Type") != "" {
 		w.WriteHeader(http.StatusBadRequest) // as OPNsense's web server
+		return
+	}
+	if f.cfg.Fail != nil && f.cfg.Fail(r.Method, r.URL.Path) {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprint(w, `{"errorMessage":"failed by the test"}`)
 		return
 	}
 	var body map[string]any

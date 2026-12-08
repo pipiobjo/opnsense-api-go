@@ -253,6 +253,29 @@ func TestFakeFailApply(t *testing.T) {
 	}
 }
 
+// TestFakeFail: the hook fails a request without doing anything; a later
+// one succeeds.
+func TestFakeFail(t *testing.T) {
+	fail := ""
+	fw, c := setup(t, opnsensetest.Config{Fail: func(method, path string) bool {
+		return method == "POST" && fail != "" && strings.HasSuffix(path, "/"+fail)
+	}})
+	e, _ := c.Entries(neighbors)
+	ctx := context.Background()
+	id, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fail = id
+	if err := e.Delete(ctx, id); err == nil || len(fw.Entries(neighbors)) != 1 {
+		t.Fatalf("failed delete: %v, %d entries", err, len(fw.Entries(neighbors)))
+	}
+	fail = ""
+	if err := e.Delete(ctx, id); err != nil || len(fw.Entries(neighbors)) != 0 {
+		t.Errorf("later delete: %v, %d entries", err, len(fw.Entries(neighbors)))
+	}
+}
+
 // TestApplyMore: a resource with further apply actions (the data's
 // apply_more, Unbound's blocklists: dnsbl) is activated by its apply
 // endpoint and then by them, in order; a failing further action is the
