@@ -107,6 +107,14 @@ no test may skip. Unit tests have no entry. `tools/ci/skips_test.sh` checks the 
 skip, a nested one, an entry without a reason, a name that is only a
 prefix).
 
+A release tag is the publication (the Go module proxy serves it at
+once), so `tools/ci/tag.sh` tags only a commit of `main` whose `ci passed`
+succeeded (a check run, or the commit status of a dispatched run), with a
+version newer than every release. `tools/ci/tag_test.sh` runs it against a
+local repository as origin and a fake `gh`: a failed check, a commit off
+`main`, an older or existing version push no tag (a hand mutation that
+skips the check fails it).
+
 The pins on the spec move without a person through
 `tools/ci/pinbranch.sh` (`spec-update.yml`; the provider's data job uses
 the same script from this module). `tools/ci/pinbranch_test.sh` runs it

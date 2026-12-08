@@ -362,7 +362,10 @@ measured results, and what is not tested. Requirements:
 
 No release has been tagged yet; until the first one (v0.1.0) a consumer
 depends on a commit (a Go pseudo-version). A release is a version tag; the
-Go module proxy serves it. Each release also has a GitHub release (`release.yml`, after the whole test suite
+Go module proxy serves it at once, so a maintainer tags with
+`tools/ci/tag.sh vX.Y.Z`, which tags only a commit of `main` whose `ci
+passed` succeeded; `release.yml` started by hand with a version is a dry
+run that publishes nothing. Each release also has a GitHub release (`release.yml`, after the whole test suite
 passed) with a software bill of materials (CycloneDX 1.6, made with the
 official CycloneDX generator for Go), the unit test coverage report and
 `SHA256SUMS`, all with a provenance attestation, which is attached as

@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 opnsense-api-go contributors
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# A release is a version tag (v1.2.3) pushed by a maintainer; nothing else
-# starts this workflow. Go users get the module through the Go module
+# A release is a version tag (v1.2.3) pushed by a maintainer with
+# tools/ci/tag.sh (only on a commit whose "ci passed" succeeded); started
+# by hand on a branch, it is a dry run: test and build as the version
+# given, nothing published (review board RB-19). Go users get the module through the Go module
 # proxy by the tag alone; this workflow adds the evidence:
 #   test     the whole suite of ci.yml (unit tests with coverage, the
 #            integration tests on the newest release of each series)
@@ -21,6 +23,11 @@ name: release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Dry run: build the files as this version (vX.Y.Z); nothing is published"
+        required: true
 
 permissions:
   contents: read
@@ -61,11 +68,19 @@ jobs:
           name: coverage-unit
           path: out/coverage
       - name: SBOM and checksums
+        env:
+          DRY_VERSION: ${{ inputs.version }}
         run: |
           tag="${GITHUB_REF_NAME}"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [[ "$DRY_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$DRY_VERSION is not a version"; exit 1; }
+            tag="$DRY_VERSION"
+          fi
           tools/ci/sbom.sh "out/opnsense-api-go-$tag.cdx.json"
           v=$(jq -r '.metadata.component.version' "out/opnsense-api-go-$tag.cdx.json")
-          [ "$v" = "$tag" ] || { echo "::error::SBOM version $v is not the tag $tag"; exit 1; }
+          # on a dry run the module has no tag yet: its version is the commit's
+          [ "$v" = "$tag" ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { echo "::error::SBOM version $v is not the tag $tag"; exit 1; }
+          echo "SBOM version: $v" >> "$GITHUB_STEP_SUMMARY"
           (cd out/coverage && mv unit.html "../opnsense-api-go-$tag.coverage-unit.html")
           rmdir out/coverage
           (cd out && sha256sum -- * > SHA256SUMS)
@@ -82,6 +97,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.event_name == 'push' # a dry run publishes nothing
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

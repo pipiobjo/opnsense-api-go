@@ -96,6 +96,7 @@ jobs:
           tools/ci/skips_test.sh
           tools/ci/api-reached_test.sh
           tools/ci/pinbranch_test.sh
+          tools/ci/tag_test.sh
       # statements covered per package; fails below tools/ci/coverage-floor.txt
       - name: Coverage
         if: matrix.go == '1.27'
