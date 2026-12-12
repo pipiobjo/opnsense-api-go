@@ -108,8 +108,14 @@ type Relation struct {
 type RelationFilter struct{ Field, PHP, Pattern string }
 
 // Match reports whether value passes the filter; known is false when the
-// filter has no Go form.
+// filter has no Go form. A value PHP reads as false ("" or "0", also a
+// missing field) passes every filter: OPNsense tests
+// `!preg_match(...) && $fieldData != null`, and PHP compares null loosely
+// as a boolean.
 func (f RelationFilter) Match(value string) (match, known bool) {
+	if value == "" || value == "0" {
+		return true, true
+	}
 	if f.Pattern == "" {
 		return false, false
 	}

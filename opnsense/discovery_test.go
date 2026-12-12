@@ -175,6 +175,9 @@ func TestRelationResource(t *testing.T) {
 		}{
 			{rel[0].Filters[0], "stub", true, true},
 			{rel[0].Filters[0], "nssa-stub", false, true},
+			{rel[0].Filters[0], "", true, true},
+			{rel[0].Filters[0], "0", true, true},
+			{RelationFilter{}, "", true, true},
 			{rel[0].Filters[1], "1", false, false},
 			{RelationFilter{Pattern: "("}, "x", false, false},
 		} {

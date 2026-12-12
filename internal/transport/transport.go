@@ -281,8 +281,11 @@ func (t *Transport) retrying(ctx context.Context, method, path string, query url
 	}
 }
 
-// Post sends a JSON body (nil sends "{}") and decodes the response. Never
-// retried: a mutation may have been applied even if the answer was lost.
+// Post sends a JSON body (nil sends "{}") and decodes the response. A
+// request that never reached the server (connection refused or reset
+// before the request was written, as while the web GUI restarts) is
+// retried like a read; once it was written it is never repeated: the
+// mutation may have been applied even if the answer was lost.
 // When the request was written but no valid answer came back (connection
 // lost, unreadable body, HTTP 5xx), the error matches ErrOutcomeUnknown.
 func (t *Transport) Post(ctx context.Context, path string, body, out any, timeout time.Duration) error {
@@ -298,7 +301,20 @@ func (t *Transport) Post(ctx context.Context, path string, body, out any, timeou
 			wrote.Store(true)
 		}
 	}}
-	_, err := t.do(httptrace.WithClientTrace(ctx, trace), http.MethodPost, path, nil, body, out, timeout)
+	var err error
+	for attempt := 0; ; attempt++ {
+		var retry bool
+		retry, err = t.do(httptrace.WithClientTrace(ctx, trace), http.MethodPost, path, nil, body, out, timeout)
+		var he *HTTPError
+		if err == nil || !retry || wrote.Load() || errors.As(err, &he) || attempt >= len(RetryDelays) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		case <-time.After(RetryDelays[attempt]):
+		}
+	}
 	var he *HTTPError
 	switch {
 	case err == nil:

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -224,6 +225,9 @@ func TestUnauthorizedAndForbiddenDiffer(t *testing.T) {
 // dropped, broken JSON, HTTP 5xx) is ErrOutcomeUnknown, keeping its cause;
 // a 4xx, a refused credential or an unreachable server is not.
 func TestPostOutcomeUnknown(t *testing.T) {
+	saved := RetryDelays
+	RetryDelays = []time.Duration{time.Millisecond}
+	defer func() { RetryDelays = saved }()
 	ctx := context.Background()
 	var out map[string]any
 	srv, _ := flaky(t)
@@ -349,5 +353,50 @@ func TestDefaultTransportUsesHTTP2(t *testing.T) {
 	}
 	if proto.Load() != 2 {
 		t.Errorf("the built-in transport used HTTP/%d, want HTTP/2", proto.Load())
+	}
+}
+
+// A POST that never reached the server (connection refused while the web
+// GUI restarts) is retried like a read and then succeeds; the server sees
+// it exactly once. One that was written is never repeated
+// (TestGetIsRetriedPostIsNot, TestReadRetries).
+func TestPostNeverSentIsRetried(t *testing.T) {
+	saved := RetryDelays
+	RetryDelays = []time.Duration{20 * time.Millisecond, 40 * time.Millisecond, 80 * time.Millisecond, 160 * time.Millisecond, 320 * time.Millisecond}
+	defer func() { RetryDelays = saved }()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close() // nothing listens: the first attempts are refused
+	var n atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n.Add(1)
+		w.Write([]byte(`{"result":"saved"}`))
+	}))
+	t.Cleanup(srv.Close)
+	started := make(chan struct{})
+	go func() {
+		defer close(started)
+		time.Sleep(30 * time.Millisecond)
+		l, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		srv.Listener = l
+		srv.StartTLS()
+	}()
+	<-time.After(5 * time.Millisecond)
+	tr, err := New(Config{URL: "https://" + addr, Key: "k", Secret: "s", Insecure: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	err = tr.Post(context.Background(), "/api/x/set", nil, &out, 0)
+	<-started
+	if err != nil || out["result"] != "saved" || n.Load() != 1 {
+		t.Errorf("POST while the server came up: %v %v, server saw it %d times, want once", out, err, n.Load())
 	}
 }
