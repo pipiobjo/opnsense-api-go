@@ -19,7 +19,9 @@
 # and main moves to exactly the tested commit. Needs GH_TOKEN (any token
 # that can read public repositories) for the run lookup.
 set -euo pipefail
-FILE="$(dirname "$0")/spec-ref"
+# SPEC_REF_FILE: another repository's pin (the provider's data job moves
+# its own tools/ci/spec-ref with this script)
+FILE="${SPEC_REF_FILE:-$(dirname "$0")/spec-ref}"
 SPEC_URL="${SPEC_URL:-https://github.com/pipiobjo/opnsense-api-spec}"
 
 valid() { [[ "$1" =~ ^[0-9a-f]{40}$ ]] || { echo "error: not a commit hash: '$1'" >&2; exit 1; }; }
