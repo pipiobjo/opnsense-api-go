@@ -123,7 +123,12 @@ data has never seen is a warning in `Instance().Warnings`; the data of the
 nearest older known version is used, never newer data (a version older
 than all data is read-only, see above). `UnknownVersion: opnsense.Refuse`
 turns notes and warnings into errors, also for a package the data has but
-not for this series. Read-back still protects every write.
+not for this series. Read-back still protects every write: if the newer
+version renamed or removed a field, OPNsense ignores the old name and
+answers "saved" (checked on 26.7.10 on 2026-12-12; a required field under
+the old name is refused with a validation error), and the read-back
+reports the value it did not keep as `*ErrNotApplied`. Updating to a
+client version with newer data removes the warning.
 
 ### Read-only mode
 
