@@ -64,6 +64,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
+          cache_max_age_days: 1 # tools resolved anew daily: "latest" Go gets its patch releases
           minimum_release_age: 7d # only mise releases at least a week old
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:

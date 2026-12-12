@@ -62,6 +62,7 @@ jobs:
           fetch-depth: 0 # the module version in the SBOM comes from the tag
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
+          cache_max_age_days: 1 # tools resolved anew daily: "latest" Go gets its patch releases
           minimum_release_age: 7d # only mise releases at least a week old
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
