@@ -71,6 +71,13 @@ jobs:
         # go.mod's minimum, and the newest Go release: a new release is
         # tested without a commit (decision of 2026-12-06, review D5)
         go: ["1.26", "latest"]
+        # the checks that run once (coverage floor, govulncheck, SBOM,
+        # fuzzing) are bound to this flag, not to a version string: a
+        # condition on "1.27" outlived the matrix and nothing ran
+        # (2026-12-06 to 2026-12-12)
+        include:
+          - go: latest
+            once: true
     name: test (Go ${{ matrix.go }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,30 +104,31 @@ jobs:
           tools/ci/api-reached_test.sh
           tools/ci/pinbranch_test.sh
           tools/ci/tag_test.sh
+          tools/ci/workflows_test.sh
       # statements covered per package; fails below tools/ci/coverage-floor.txt
       - name: Coverage
-        if: matrix.go == '1.27'
+        if: matrix.once
         run: tools/ci/coverage.sh unit unit.out coverage
       # the tolerance files of the integration test and the CI scripts
       - name: Shell scripts
-        if: matrix.go == '1.27'
+        if: matrix.once
         run: bash -n tools/ci/*.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.go == '1.27'
+        if: matrix.once
         with:
           name: coverage-unit
           path: coverage/
           retention-days: 30
       # reachable vulnerabilities with a fix fail; without a fix: warning
       - name: Vulnerabilities (govulncheck)
-        if: matrix.go == '1.27'
+        if: matrix.once
         run: tools/ci/vulncheck.sh
       # the same SBOM step as a release, so it is tested before one
       - name: SBOM
-        if: matrix.go == '1.27'
+        if: matrix.once
         run: tools/ci/sbom.sh sbom/opnsense-api-go.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.go == '1.27'
+        if: matrix.once
         with:
           name: sbom
           path: sbom/
@@ -128,7 +136,7 @@ jobs:
       # the seeds of the fuzz targets run above as plain tests; here each
       # target also gets generated inputs for a few seconds
       - name: Fuzz
-        if: matrix.go == '1.27'
+        if: matrix.once
         run: |
           go test -run='^$' -fuzz='^FuzzWireDecode$' -fuzztime=10s ./opnsense/capability/
           go test -run='^$' -fuzz='^FuzzLoad$' -fuzztime=10s ./opnsense/capability/

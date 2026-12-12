@@ -107,6 +107,13 @@ no test may skip. Unit tests have no entry. `tools/ci/skips_test.sh` checks the 
 skip, a nested one, an entry without a reason, a name that is only a
 prefix).
 
+`tools/ci/workflows_test.sh` (in CI) fails when a step of `ci.yml` is
+bound to a Go version string instead of the matrix flag `once`: from
+2026-12-06 to 2026-12-12 the coverage floor, govulncheck, SBOM and fuzzing
+ran only for Go "1.27", which the matrix no longer had, and `ci passed`
+was green without them (a hand mutation that names a version outside the
+matrix fails it).
+
 A release tag is the publication (the Go module proxy serves it at
 once), so `tools/ci/tag.sh` tags only a commit of `main` whose `ci passed`
 succeeded (a check run, or the commit status of a dispatched run), with a
