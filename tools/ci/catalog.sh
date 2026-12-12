@@ -17,8 +17,9 @@
 # download or verification error fails: there is no unverified fallback.
 #
 # Prints the data_id on stderr (and to $GITHUB_STEP_SUMMARY in CI) and, on the last line of stdout, the newest
-# verified release of each series as a JSON list of {series, release}
-# (the test matrix).
+# verified release of each series as a JSON list of {series, release,
+# frozen} (the test matrix; frozen: the spec no longer tests the series,
+# its ADR 0026, so tests on a VM leave it out, tests without one keep it).
 set -euo pipefail
 
 SPEC=pipiobjo/opnsense-api-spec
@@ -43,7 +44,7 @@ cp "$work/catalog.json" "$OUT/"
 zstd -dc "$work/capabilities.tar.zst" | tar -C "$OUT" -xf -
 echo "catalog: release '$TAG' of $SPEC, data_id $id, checksums and attestation verified" >&2
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "capability data: \`$TAG\`, data_id \`$id\` (checksums and attestation verified)" >> "$GITHUB_STEP_SUMMARY"
-jq -c '.releases | group_by(.series)
+jq -c '(.frozen_series // []) as $frozen | .releases | group_by(.series)
   | map(map(select(. as $r | any($r.compositions[]; .id == $r.current and .verified != null)))
         | select(length > 0) | max_by(.release | split(".") | map(tonumber? // 0))
-        | {series, release})' "$OUT/catalog.json"
+        | {series, release, frozen: (.series as $s | $frozen | index($s) != null)})' "$OUT/catalog.json"

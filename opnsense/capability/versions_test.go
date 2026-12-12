@@ -137,3 +137,24 @@ func TestResolveNewerSeriesReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// A firewall on a series the data marks frozen (the spec no longer tests
+// it): resolved as usual, also with Refuse, but marked and warned about;
+// a tested series is not.
+func TestResolveFrozenSeries(t *testing.T) {
+	s := versionData()
+	s.Catalog.FrozenSeries = []string{"25.7"}
+	for _, p := range []Policy{AssumeNewestInSeries, Refuse} {
+		r, err := s.Resolve("25.7.1", map[string]string{"os-y": "1.0"}, p)
+		if err != nil {
+			t.Fatalf("policy %v: %v", p, err)
+		}
+		if !r.Frozen || len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "series 25.7 is no longer tested") {
+			t.Errorf("policy %v: frozen %v, warnings %q", p, r.Frozen, r.Warnings)
+		}
+	}
+	r, err := s.Resolve("26.1.4", nil, Refuse)
+	if err != nil || r.Frozen || len(r.Warnings) != 0 {
+		t.Errorf("tested series: frozen %v, warnings %q, %v", r.Frozen, r.Warnings, err)
+	}
+}

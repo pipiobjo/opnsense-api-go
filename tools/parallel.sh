@@ -9,7 +9,7 @@
 #
 #   tools/parallel.sh [--first-slot N] [--auto N] [--out DIR]
 #
-# Releases: the newest verified release of each series in the pinned
+# Releases: the newest verified release of each tested (not frozen) series in the pinned
 # capability data (tools/ci/catalog.sh, as ci.yml). Groups:
 # test/integration/groups.json. Per VM: go test -tags integration scoped to
 # the group's packages (OPNSENSE_PACKAGES; the core on one VM), with
@@ -68,7 +68,7 @@ done
 cd "$HERE"
 mkdir -p .cache
 export CATALOG="$HERE/.cache/catalog"
-matrix=$(tools/ci/catalog.sh "$CATALOG" | tail -n 1)
+matrix=$(tools/ci/catalog.sh "$CATALOG" | tail -n 1 | jq -c '[.[] | select(.frozen | not)]') # not frozen (spec ADR 0026)
 exec "$SPEC_DIR/tools/parallel.sh" --matrix "$matrix" --groups "$HERE/test/integration/groups.json" \
   --state "$HERE/.cache/parallel" --first-slot 50 --out "$HERE/.cache/parallel/$(date +%Y%m%d-%H%M%S)" "${ARGS[@]}" \
   --test "'$HERE/tools/parallel.sh' group" --merge "'$HERE/tools/parallel.sh' merge"

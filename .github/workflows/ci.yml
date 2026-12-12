@@ -164,7 +164,8 @@ jobs:
         env:
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
         run: |
-          matrix=$(tools/ci/catalog.sh catalog | tail -n 1)
+          # a frozen series is not tested on a VM again (spec ADR 0026)
+          matrix=$(tools/ci/catalog.sh catalog | tail -n 1 | jq -c '[.[] | select(.frozen | not)]')
           jq -e 'length > 0' <<<"$matrix" >/dev/null
           if [ "$FULL" != true ]; then
             # one series per pin and push; every series weekly and before a release

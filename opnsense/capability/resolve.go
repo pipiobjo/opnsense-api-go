@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -101,6 +102,10 @@ type Resolved struct {
 	Packages  map[string]*Resolution // including the core
 	Notes     []string               // nearest data of the same release or series; no action needed
 	Warnings  []string               // assumptions about versions the data has never seen
+	// Frozen: the series is frozen in the data (Catalog.FrozenSeries): OPNsense
+	// no longer supports it, and its data is that of its last test, which
+	// is not repeated. Reported in Warnings too.
+	Frozen bool
 }
 
 // Resolve picks the fragment of every installed package for a firewall that
@@ -119,6 +124,10 @@ func (s *Set) Resolve(core string, plugins map[string]string, p Policy) (*Resolv
 		return nil, fmt.Errorf("core %s is not in the capability data (%s)", core, warn)
 	}
 	r.CoreUsed, r.Release, r.Series, r.Framework = used, c.Release, c.Series, c.Framework
+	if slices.Contains(s.Catalog.FrozenSeries, r.Series) {
+		r.Frozen = true
+		r.Warnings = append(r.Warnings, fmt.Sprintf("series %s is no longer tested: OPNsense no longer supports it, and the capability data for it is that of its last test", r.Series))
+	}
 	coreRes := &Resolution{Package: CorePackage, Version: core, Match: m}
 	if m == MatchAssumed && CompareVersions(used, core) > 0 {
 		// no older core of the series in the data: the newer one may have

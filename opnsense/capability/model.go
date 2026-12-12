@@ -44,8 +44,12 @@ type Catalog struct {
 	Cores    map[string]Core     `json:"cores"`
 	Releases []Release           `json:"releases"`
 	Packages map[string]PkgEntry `json:"packages"`
-	once     sync.Once
-	coresBy  map[string][]coreRef // series -> cores sorted by version, see series()
+	// FrozenSeries: series the spec no longer rebuilds or tests (its ADR
+	// 0026): the data is that of their last build and test, and OPNsense
+	// no longer supports them. Empty in data built before it existed.
+	FrozenSeries []string `json:"frozen_series,omitempty"`
+	once         sync.Once
+	coresBy      map[string][]coreRef // series -> cores sorted by version, see series()
 }
 
 // Core maps a core package version to its release and framework.

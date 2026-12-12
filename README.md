@@ -336,16 +336,19 @@ dropped silently.
 | Typed Go structs per plugin | not planned |
 
 Supported: OPNsense 25.7 and newer, core and official plugins, as far as the
-capability data covers them. Only the newest release of each series is
-tested by integration runs; older releases rely on the data and on
-read-back.
+capability data covers them. Only the newest release of each of the two
+newest series is tested by integration runs; older releases rely on the
+data and on read-back. Older series, which OPNsense no longer supports, are
+frozen in the data (`frozen_series`, ADR 0026 of opnsense-api-spec): the
+client works with their last tested data and warns that they are no longer
+tested (`Instance().Resolved.Frozen`).
 
 ## Tests
 
 Unit tests run against a fake firewall that reproduces recorded OPNsense
 behaviour, and against the real capability data of every release.
 Integration tests run the client against a throwaway OPNsense VM with
-every plugin, on the newest release of each supported series, on every
+every plugin, on the newest release of each tested series (the two newest), on every
 push and whenever opnsense-api-spec publishes new data. Coverage is
 reported in CI with floors (`tools/ci/coverage-floor.txt`).
 
