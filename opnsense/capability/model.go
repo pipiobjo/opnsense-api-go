@@ -158,6 +158,7 @@ const (
 	GapCustomReadShape   = "custom-read-shape"   // the field type renders its value with own code on read
 	GapOverlayUnknown    = "overlay-unknown"     // the endpoint overwrites fields it does not declare
 	GapResultNotReturned = "result-not-returned" // the endpoint answers nothing; the existence check decides
+	GapIDNotReturned     = "id-not-returned"     // an add answers "saved" without the new entry's uuid; the search finds it
 	GapOptionsDynamic    = "options-dynamic"     // the firewall decides the options at run time
 	GapInvalidDefault    = "invalid-default"     // the model's default is not a valid value (upstream error)
 	GapModelValidation   = "model-validation"    // the model checks the field together with other fields or entries

@@ -125,6 +125,9 @@ type route struct {
 	// the fields this endpoint fills itself (Operation.Computed, d_nat's
 	// updated.time on 26.1): a new value on each write
 	computed []string
+	// noID: this add answers without the new entry's uuid (the data's gap
+	// id-not-returned), as OPNsense's hand-written adds do
+	noID bool
 }
 
 // New starts a fake with the resources of the given versions and stops it
@@ -189,7 +192,7 @@ func New(t testing.TB, cfg Config) *Firewall {
 			}
 			for name, op := range api.Operations {
 				for _, m := range op.Methods {
-					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name, forced: op.Forced, computed: op.Computed}
+					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name, forced: op.Forced, computed: op.Computed, noID: op.HasGap(capability.GapIDNotReturned)}
 					if name == "search" {
 						rt.filter = filter
 					}
@@ -530,6 +533,9 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", f.next)
 			st.entries[id] = target
 			st.order = append(st.order, id)
+			if rt.noID {
+				return map[string]any{"result": "saved"}
+			}
 			return map[string]any{"result": "saved", "uuid": id}
 		default:
 			if st.entries[arg] == nil {

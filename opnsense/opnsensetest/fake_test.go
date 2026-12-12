@@ -303,6 +303,32 @@ func TestFakeRefuse(t *testing.T) {
 	}
 }
 
+// TestAddWithoutID: an add that answers without the uuid (the data's gap
+// id-not-returned; the fake answers so too) returns the new entry's id,
+// found by the search before and after; the entry is read back.
+func TestAddWithoutID(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range data.Docs["os-frr"].Resources[neighbors].API {
+		a.Operations["add"].Gaps = append(a.Operations["add"].Gaps, capability.GapIDNotReturned)
+	}
+	fw, c := setup(t, opnsensetest.Config{Data: data})
+	e, _ := c.Entries(neighbors)
+	ctx := context.Background()
+	if _, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.1"}); err != nil {
+		t.Fatal(err)
+	}
+	id, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fw.Entries(neighbors)[id]; got["address"] != "192.0.2.2" {
+		t.Errorf("id %s is not the new entry: %v", id, fw.Entries(neighbors))
+	}
+}
+
 // TestFakeComputed: a field a write endpoint fills itself (the data's
 // computed, as a timestamp) gets another value on each write.
 func TestFakeComputed(t *testing.T) {

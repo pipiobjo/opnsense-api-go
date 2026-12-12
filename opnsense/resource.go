@@ -109,6 +109,16 @@ func (e *Entries) Add(ctx context.Context, v Values) (string, error) {
 		return "", err
 	}
 	defer unlock()
+	// an add that answers without the uuid (gap id-not-returned, the
+	// hand-written adds of older controllers): the new entry is the one
+	// the search lists after it and not before; the model lock keeps this
+	// client's own writes out of between
+	var before map[string]bool
+	if op.HasGap(capability.GapIDNotReturned) {
+		if before, err = b.searchIDs(ctx); err != nil {
+			return "", err
+		}
+	}
 	var resp map[string]any
 	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
 		return "", err
@@ -118,6 +128,22 @@ func (e *Entries) Add(ctx context.Context, v Values) (string, error) {
 	}
 	b.c.markPending(b.activation())
 	id, _ := resp["uuid"].(string)
+	if id == "" && before != nil {
+		b.c.forgetIDs(b.id)
+		after, err := b.searchIDs(ctx)
+		if err != nil {
+			return "", err
+		}
+		var fresh []string
+		for x := range after {
+			if !before[x] {
+				fresh = append(fresh, x)
+			}
+		}
+		if len(fresh) == 1 {
+			id = fresh[0]
+		}
+	}
 	if checkID(id) != nil {
 		// "saved" without a usable id: the entry was probably created
 		return "", &ErrUnexpectedAnswer{Resource: b.id, Operation: "add", Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
@@ -844,6 +870,19 @@ func (b *bound) getDecides(ctx context.Context) bool {
 type searchRow struct {
 	id  string
 	raw map[string]any
+}
+
+// searchIDs: the ids the entry list's search shows.
+func (b *bound) searchIDs(ctx context.Context) (map[string]bool, error) {
+	rows, err := b.search(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		ids[r.id] = true
+	}
+	return ids, nil
 }
 
 // search returns all rows of the entry list in one request.
