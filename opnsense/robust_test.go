@@ -371,6 +371,28 @@ func TestApplyAcceptsResultOK(t *testing.T) {
 	}
 }
 
+// An action that passes on the output of a configd script, as os-bind's and
+// os-dnscrypt-proxy's service/dnsbl (an apply_more of the data since
+// generator 0.18.0): {"response": "OK\n\n"} is success, any other output
+// (configd answers "Execute error" when the script fails) is not.
+func TestApplyAcceptsConfigdOK(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		answer string
+		ok     bool
+	}{{"OK\n\n", true}, {"ok", true}, {"Execute error\n", false}, {"", false}} {
+		f := newFake(t)
+		f.applyAnswer = map[string]any{"response": tc.answer}
+		c := mustConnect(t, f)
+		s, _ := c.Settings("quagga/ospfsettings")
+		_ = s.Set(ctx, Values{"enabled": true})
+		err := c.Apply(ctx)
+		if ok := err == nil && len(c.Pending()) == 0; ok != tc.ok {
+			t.Errorf("response %q: success %v, want %v (%v)", tc.answer, ok, tc.ok, err)
+		}
+	}
+}
+
 // A delete endpoint that answers nothing (gap result-not-returned): only
 // the existence check decides.
 func TestSilentDelete(t *testing.T) {

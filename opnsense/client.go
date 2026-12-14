@@ -617,9 +617,12 @@ func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error 
 }
 
 // applyOK: {"status": "ok"} from most service controllers, {"result":
-// "ok"} from some (openvpn on 26.7.9). Anything else is not success.
+// "ok"} from some (openvpn on 26.7.9), {"response": "OK\n\n"} from actions
+// that pass on the output of a configd script (os-bind's service/dnsbl;
+// configd answers "Execute error" when the script fails). Anything else is
+// not success.
 func applyOK(resp map[string]any) bool {
-	for _, k := range []string{"status", "result"} {
+	for _, k := range []string{"status", "result", "response"} {
 		if v, _ := resp[k].(string); strings.EqualFold(strings.TrimSpace(v), "ok") {
 			return true
 		}
