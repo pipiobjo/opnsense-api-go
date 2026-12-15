@@ -253,7 +253,7 @@
                 "netmask": {"enum": ["forbidden", "allowed", "required"]},
                 "any": {"type": "boolean"}, "strict": {"type": "boolean"},
                 "ip": {"type": "boolean"}, "host_wildcard": {"type": "boolean"}, "domain_wildcard": {"type": "boolean"},
-                "zone_root": {"type": "boolean"}, "dns_name": {"type": "boolean"},
+                "zone_root": {"type": "boolean"}, "dns_name": {"type": "boolean"}, "each_element": {"type": "boolean"},
                 "port_optional": {"type": "boolean"}, "hostname": {"type": "boolean"},
                 "services": {"type": "array", "items": {"type": "string"}}, "ranges": {"type": "boolean"},
                 "aliases": {"type": "boolean"}, "range_spaces": {"type": "boolean"}

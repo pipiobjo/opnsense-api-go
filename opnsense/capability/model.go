@@ -318,6 +318,7 @@ type ValueFormat struct {
 	DomainWildcard bool     `json:"domain_wildcard,omitempty"`
 	ZoneRoot       bool     `json:"zone_root,omitempty"`
 	DNSName        bool     `json:"dns_name,omitempty"`
+	EachElement    bool     `json:"each_element,omitempty"`
 	PortOptional   bool     `json:"port_optional,omitempty"`
 	Hostname       bool     `json:"hostname,omitempty"`
 	Services       []string `json:"services,omitempty"`

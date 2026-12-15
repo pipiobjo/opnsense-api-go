@@ -41,6 +41,9 @@ func TestFormats(t *testing.T) {
 		// allowed, or a DNS name with a space, slash or star)
 		{"hostname list", ValueFormat{Kind: FormatHostname}, comma,
 			[]string{"a.example,b.example", "a.example,bad host", "a.example,*.x"}, []string{"bad host,a.example", "a.example,192.0.2.1"}},
+		// from 26.7.11 every element is checked on its own
+		{"hostname list, each element", ValueFormat{Kind: FormatHostname, EachElement: true}, comma,
+			[]string{"a.example,b.example"}, []string{"a.example,bad host", "a.example,*.x", "a.example,ct..example.com", "bad host,a.example"}},
 		{"mac", ValueFormat{Kind: FormatMAC}, nil,
 			[]string{"02:00:00:00:00:01", "02-00-00-00-00-0A", "0200.0000.0001"},
 			[]string{"02:00:00:00:00", "02:00:00:00:00:00:00:01", "2:0:0:0:0:1", "02:00:00:00:00:0g", "02:00-00:00:00:01"}},

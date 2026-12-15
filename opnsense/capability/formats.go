@@ -128,11 +128,16 @@ func subnetStrict(addr, bits string) bool {
 // (preg_match('/(\s|\/|\*)/'); PCRE's \s includes the vertical tab)
 const hostTrouble = " \t\n\v\f\r/*"
 
-// hostname: HostnameField, its loop as written: once an element passed,
-// $result stays true for later ones unless they reach the domain branch.
+// hostname: HostnameField, its loop as written. With EachElement (from
+// 26.7.11) every element is checked on its own; before, once an element
+// passed, $result stays true for later ones unless they reach the domain
+// branch.
 func (f *ValueFormat) hostname(s string, list *List) error {
 	result := false
 	for _, e := range elements(strings.TrimSpace(s), list) {
+		if f.EachElement {
+			result = false
+		}
 		v := e
 		isIP := phpIP(v, true, true)
 		if f.DomainWildcard && strings.HasPrefix(v, "*.") {
