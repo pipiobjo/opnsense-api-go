@@ -509,7 +509,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 					t.Logf("%s: written by %s", id, ownEntries[id])
 					continue
 				}
-				if v == nil || v.Write != capability.StatusOK || len(v.Sample) == 0 || hasReference(v.Sample) {
+				if v == nil || v.Write != capability.StatusOK || v.Sample == nil || hasReference(v.Sample) {
 					noSample++
 					continue
 				}
