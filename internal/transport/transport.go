@@ -328,14 +328,20 @@ func (t *Transport) Post(ctx context.Context, path string, body, out any, timeou
 	return err
 }
 
+// IsSearch: the command of /api/<module>/<controller>/<command>[/<list>] starts
+// with "search", as every search operation in the capability data that takes a
+// POST does (os-relayd has one command for several lists: search/host).
+func IsSearch(path string) bool {
+	seg := strings.Split(path, "/")
+	return len(seg) > 4 && strings.HasPrefix(strings.ToLower(seg[4]), "search")
+}
+
 // Search lists all rows of an entry list: a POST with the fixed body
 // {"current": 1, "rowCount": -1}, for search endpoints that accept only
 // POST. Allowed in read-only mode, so nothing a caller passes ends up in
-// the body, and the last path segment must name a search ("search...", as
-// every search operation in the capability data does).
+// the body, and the command must be a search (IsSearch).
 func (t *Transport) Search(ctx context.Context, path string, out any) error {
-	last := path[strings.LastIndex(path, "/")+1:]
-	if !strings.HasPrefix(strings.ToLower(last), "search") {
+	if !IsSearch(path) {
 		return fmt.Errorf("%w: %s is not a search endpoint", ErrWriteRefused, path)
 	}
 	if err := t.mayRead(http.MethodPost, path); err != nil {
@@ -346,18 +352,23 @@ func (t *Transport) Search(ctx context.Context, path string, out any) error {
 }
 
 // CheckPath accepts /api/<segment>/... with segments of letters, digits,
-// '_', '-' and '.', but no "." or ".." segment. Everything the client
-// sends goes through it, so no input can leave the API or need escaping.
+// '_', '-', '.' and '=', and any other character percent-encoded, but no "."
+// or ".." segment and no encoded slash, backslash or control character.
+// Everything the client sends goes through it, so no input can leave the API.
 func CheckPath(p string) error {
 	if !strings.HasPrefix(p, "/api/") {
 		return fmt.Errorf("opnsense: path must start with /api/: %q", p)
 	}
 	for _, seg := range strings.Split(p[1:], "/") {
-		if seg == "" || seg == "." || seg == ".." {
+		plain, err := url.PathUnescape(seg)
+		if err != nil || plain == "" || plain == "." || plain == ".." {
 			return fmt.Errorf("opnsense: invalid path %q", p)
 		}
+		if strings.ContainsFunc(plain, func(r rune) bool { return r < ' ' || r == 0x7f || r == '/' || r == '\\' }) || !utf8.ValidString(plain) {
+			return fmt.Errorf("opnsense: invalid character in path %q", p)
+		}
 		for _, r := range seg {
-			ok := r == '_' || r == '-' || r == '.' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+			ok := r == '_' || r == '-' || r == '.' || r == '=' || r == '%' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 			if !ok {
 				return fmt.Errorf("opnsense: invalid character %q in path %q", r, p)
 			}
@@ -366,14 +377,33 @@ func CheckPath(p string) error {
 	return nil
 }
 
+// hideKey: the context key of Hide.
+type hideKey struct{}
+
+// Hide makes the transport leave id out of its log and of error texts: the id of
+// an API key is made from the key. "" hides nothing.
+func Hide(ctx context.Context, id string) context.Context {
+	if id == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, hideKey{}, id)
+}
+
 func (t *Transport) do(ctx context.Context, method, path string, query url.Values, body, out any, timeout time.Duration) (retry bool, err error) {
-	if err := CheckPath(path); err != nil {
+	sent := path
+	if id, ok := ctx.Value(hideKey{}).(string); ok {
+		path = strings.ReplaceAll(strings.ReplaceAll(path, url.PathEscape(id), "(id)"), id, "(id)")
+	}
+	if err := CheckPath(sent); err != nil {
 		return false, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	u := *t.base
-	u.Path = t.base.Path + path // no escaping needed: CheckPath allows only safe characters
+	u.RawPath = t.base.EscapedPath() + sent
+	if u.Path, err = url.PathUnescape(u.RawPath); err != nil {
+		return false, fmt.Errorf("opnsense: invalid path: %w", err)
+	}
 	u.RawQuery = query.Encode()
 	var rd io.Reader
 	if method != http.MethodGet {

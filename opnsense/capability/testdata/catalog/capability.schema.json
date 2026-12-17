@@ -113,6 +113,7 @@
             }
           }
         },
+        "missing": {"type": "object", "propertyNames": {"$ref": "#/$defs/hash"}, "additionalProperties": {"type": "object", "additionalProperties": {"type": "string"}}, "description": "per fragment what it has and no resource describes (list, settings, call of a web page), with the reason"},
         "select": {
           "type": "object",
           "description": "framework -> package version -> fragment",
@@ -173,6 +174,7 @@
           "propertyNames": {"enum": ["get", "set", "search", "add", "del", "toggle"]},
           "additionalProperties": {"$ref": "#/$defs/operation"}
         },
+        "not_stored": {"type": "boolean", "description": "the form of a tool or an assistant, not a setting to manage: a set changes no configuration, also when it answers \"saved\"; it checks the values, and some start a run or create a job with them. The next get does not show them"},
         "gaps": {"$ref": "#/$defs/gaps"}
       }
     },
@@ -183,12 +185,38 @@
         "path": {"type": "string", "pattern": "^/api/"},
         "methods": {"$ref": "#/$defs/strings"},
         "params": {"$ref": "#/$defs/strings"},
-        "wrapper": {"type": "string", "description": "key around the object in request and response bodies"},
-        "outer": {"type": "string", "description": "additional key around the wrapper in the response"},
+        "wrapper": {"type": "string", "description": "key around the object in request and response bodies; absent: the object is the whole body"},
+        "outer": {"type": "string", "description": "additional key around the wrapper: in the response of a get, in the request of an add or set"},
+        "key": {"type": "string", "minLength": 1, "description": "the entry is addressed by the value of this field, not by a uuid: the path takes it, search rows carry it. Without wrapper: the object is the whole body of requests and responses. Never send the field itself"},
+        "map": {"type": "boolean", "description": "the answer (of a search) or the body (of a set) is an object, under wrapper if there is one, whose keys are the values of the field in key: each holds the entry, or with map_field the value of that one field. A set with map writes the entries it is sent and takes no key in the path"},
+        "map_field": {"type": "string", "minLength": 1, "description": "with map: each key holds the value of this field instead of an entry"},
+        "section": {"type": "string", "minLength": 1, "description": "a settings get that answers with this section of the model only, or a set that takes only it; fields outside it cannot be read (written) here"},
+        "id_field": {"type": "string", "minLength": 1, "description": "an update takes the uuid as this key of the body, next to the fields, and none in the path"},
+        "needs": {"$ref": "#/$defs/strings", "description": "fields every body must have, because the code reads them from the request: without one the value is lost, or other objects are changed. Send the stored value when it stays, in an add the default"},
+        "requires": {"type": "array", "items": {"type": "object", "required": ["field"], "additionalProperties": false, "properties": {"resource": {"type": "string", "minLength": 1, "description": "a settings resource, or with # a list of entries; absent: the entry itself"}, "field": {"type": "string", "minLength": 1}, "value": {"type": "string", "description": "the value field must have"}, "holds": {"type": "string", "minLength": 1, "description": "instead of value: field is a list, and the value of this field of the entry must be in it; of a list of entries, one has it in field"}, "match": {"type": "string", "minLength": 1, "description": "that entry also has the same value in this field as the one the operation is about"}}}, "description": "what must be true before the operation is called; without it the firewall refuses"},
+        "joins": {"type": "array", "items": {"type": "object", "required": ["key", "fields", "separator"], "additionalProperties": false, "properties": {"key": {"type": "string", "minLength": 1}, "fields": {"$ref": "#/$defs/strings"}, "separator": {"type": "string", "minLength": 1}}}, "description": "the endpoint takes and shows these fields as one value under key, joined by separator in this order (no value at all: empty). A request with the key overwrites the fields; an answer does not show them"},
+        "replaces": {"type": "string", "minLength": 1, "description": "adding an entry whose value of this field exists updates that entry, without a word: search for it first"},
+        "takes": {"$ref": "#/$defs/strings", "description": "the parameters of this add are the values of these fields, in this order; it takes no body. A field it computes and the update does not is set by an update afterwards"},
+        "returns": {"$ref": "#/$defs/strings", "description": "fields of the new entry the answer holds; they find the entry in a search"},
+        "once": {"$ref": "#/$defs/strings", "description": "values only this answer holds, stored in no readable form (a secret)"},
         "forced": {"type": "object", "additionalProperties": {"type": "string"}, "description": "fields this endpoint sets to a fixed value whatever the request says"},
         "computed": {"type": "array", "items": {"type": "string"}, "description": "fields this endpoint fills itself"},
+        "may_compute": {"$ref": "#/$defs/strings", "description": "fields this endpoint fills itself under a condition only; a value sent is taken otherwise"},
+        "sends": {"type": "object", "additionalProperties": {"type": "string"}, "description": "values every change must send unless the caller has others"},
         "transformed": {"type": "array", "items": {"type": "string"}, "description": "fields stored in another form than sent (writable; they read back differently)"},
         "adds": {"type": "array", "items": {"type": "string"}, "description": "keys an item get answers with in addition to the model's fields, set by the action itself; read only, not stored"},
+        "answer": {
+          "type": "object",
+          "description": "how the endpoint says whether it stored (or deleted) the entry, when it does not answer {\"result\": \"saved\"} (delete: \"deleted\")",
+          "additionalProperties": false,
+          "required": ["key"],
+          "properties": {
+            "key": {"type": "string", "description": "key of the answer that holds the verdict"},
+            "saved": {"type": "string", "description": "value that says the values were stored; absent: every other value than failed does"},
+            "failed": {"type": "string", "description": "value that says they were not stored; absent: no value does"},
+            "error": {"type": "string", "description": "an answer with this key, even when it is null, says that nothing was stored and why, one with key and without this that it was; saved and failed are absent then"}
+          }
+        },
         "source": {"enum": ["base", "base-call", "signature-only"]},
         "gaps": {"$ref": "#/$defs/gaps"}
       }
@@ -200,10 +228,21 @@
         "in": {"$ref": "#/$defs/in"},
         "type": {"type": "string"},
         "base": {"type": "string"},
-        "read_shape": {"enum": ["string", "select", "unknown"]},
+        "read_shape": {"enum": ["string", "select", "unknown", "rows"]},
+        "rows": {
+          "type": "object",
+          "required": ["items", "fields"],
+          "description": "with read_shape rows: the value is a JSON list of objects, in the order written; every object carries every member of fields as a plain string. items: the list of the same model the firewall keeps them in",
+          "properties": {
+            "items": {"type": "string", "minLength": 1},
+            "fields": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/rowField"}}
+          }
+        },
         "multiple": {"type": "boolean"},
         "required": {"type": "boolean"},
         "volatile": {"type": "boolean"},
+        "stored_in": {"type": "string", "description": "the value is kept elsewhere, where another object can have it too"},
+        "input": {"type": "boolean", "description": "volatile, but used while the entry is stored (the data a certificate is issued with)"},
         "list": {
           "type": "object",
           "required": ["separator", "ordered"],
@@ -211,8 +250,10 @@
           "properties": {"separator": {"type": "string", "minLength": 1}, "ordered": {"type": "boolean"}}
         },
         "server_set": {"type": "boolean", "description": "the firewall fills the field itself or discards every value written"},
+        "numbered": {"type": "boolean", "description": "an entry added without this field gets a number of its own (the next free one, or the highest plus a step); a number sent is checked against the limits and stored, on an add and on a set"},
         "write_only": {"type": "boolean", "description": "get returns it empty; search may return the stored value (OPNsense 26.1.8 and later)"},
         "empty_ignored": {"type": "boolean", "description": "writing the empty value leaves the stored value unchanged"},
+        "empty_filled": {"type": "boolean", "description": "for the empty value the firewall stores a value of its own; a required field may be left empty"},
         "default": {"type": "string"},
         "options": {
           "type": "array",
@@ -266,6 +307,32 @@
         "gaps": {"$ref": "#/$defs/gaps"}
       }
     },
+    "rowField": {
+      "type": "object",
+      "description": "a member of the objects of a rows field: a field without in, read_shape always string, and without a default (the firewall applies none)",
+      "required": ["type", "read_shape"],
+      "properties": {
+        "read_shape": {"const": "string"},
+        "type": {"$ref": "#/$defs/field/properties/type"},
+        "base": {"$ref": "#/$defs/field/properties/base"},
+        "multiple": {"$ref": "#/$defs/field/properties/multiple"},
+        "required": {"$ref": "#/$defs/field/properties/required"},
+        "volatile": {"$ref": "#/$defs/field/properties/volatile"},
+        "stored_in": {"$ref": "#/$defs/field/properties/stored_in"},
+        "input": {"$ref": "#/$defs/field/properties/input"},
+        "list": {"$ref": "#/$defs/field/properties/list"},
+        "server_set": {"$ref": "#/$defs/field/properties/server_set"},
+        "write_only": {"$ref": "#/$defs/field/properties/write_only"},
+        "empty_ignored": {"$ref": "#/$defs/field/properties/empty_ignored"},
+        "empty_filled": {"$ref": "#/$defs/field/properties/empty_filled"},
+        "options": {"$ref": "#/$defs/field/properties/options"},
+        "relations": {"$ref": "#/$defs/field/properties/relations"},
+        "constraints": {"$ref": "#/$defs/field/properties/constraints"},
+        "limits": {"$ref": "#/$defs/field/properties/limits"},
+        "gaps": {"$ref": "#/$defs/field/properties/gaps"}
+      },
+      "additionalProperties": false
+    },
     "action": {
       "type": "object",
       "required": ["in", "kind", "methods", "source"],
@@ -276,6 +343,8 @@
         "params": {"$ref": "#/$defs/strings"},
         "model": {"type": "string"},
         "source": {"enum": ["base", "base-call", "signature-only"]},
+        "done": {"type": "object", "required": ["key", "done"], "additionalProperties": false, "properties": {"key": {"type": "string"}, "done": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "every value that means success"}}, "description": "how an activation answers success, where that is not \"ok\""},
+        "service": {"type": "object", "required": ["status"], "additionalProperties": false, "properties": {"status": {"type": "string", "pattern": "^/api/"}, "get": {"type": "string", "pattern": "^/api/"}, "set": {"type": "string", "pattern": "^/api/"}, "wrapper": {"type": "string"}, "enabled": {"type": "string", "description": "the field, dotted, that switches the service on"}, "switch": {"type": "string", "pattern": "^/api/", "description": "where no settings field switches it: POST to this path with /1 or /0 behind it"}, "switched": {"type": "string", "pattern": "^/api/", "description": "answers {\"enabled\": true or false}"}}, "description": "what an activation starts and stops: where its state is read and what switches it on"},
         "gaps": {"$ref": "#/$defs/gaps"}
       }
     },
@@ -291,15 +360,19 @@
         "write": {"$ref": "#/$defs/status"},
         "steps": {"type": "array", "items": {"enum": ["add", "read-back", "set", "read-back-set", "list-order", "del", "restore", "read-back-restore"]}},
         "same_definition_as": {"$ref": "#/$defs/hash", "description": "not tested in this fragment; copied from the tested fragment that defines the resource identically"},
+        "lacks": {"type": "string", "description": "what the test VM does not have (a device); the write could not be tried for that"},
         "returned_by_search": {"$ref": "#/$defs/strings", "description": "write_only fields whose stored value search returned"},
         "sample": {"type": "object"},
         "generated": {"$ref": "#/$defs/strings"},
         "runtime_required": {"$ref": "#/$defs/strings"},
         "findings": {"$ref": "#/$defs/strings"},
+        "unconfirmed": {"type": "object", "additionalProperties": {"type": "string"}, "description": "settings for which no value was written and read back, with the reason"},
+        "activation": {"$ref": "#/$defs/status", "description": "worst status of the activations (apply, apply_more); absent when one was not called"},
+        "activation_steps": {"type": "array", "items": {"enum": ["answered", "on", "off", "effect"]}, "description": "answered: it says that it did its work; on, off: the service followed its switch; effect: what only it makes appeared and went. Several activations: the steps of the weakest"},
         "probe": {"$ref": "#/$defs/status", "description": "status of the field probes (ADR 0017); absent when none ran"},
         "probes": {
           "type": "object",
-          "description": "per field (dotted path in write form): the values the firewall accepted and rejected when written alone to a valid object",
+          "description": "per field (dotted path in write form): the values the firewall accepted and rejected when written alone to a valid object. A rows field: its lists as JSON text; its members as field[].member, each value tried in an otherwise valid object",
           "additionalProperties": {
             "type": "object",
             "properties": {"accepted": {"$ref": "#/$defs/strings"}, "rejected": {"$ref": "#/$defs/strings"}, "offered": {"$ref": "#/$defs/strings"}},

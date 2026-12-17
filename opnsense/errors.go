@@ -127,6 +127,7 @@ const (
 	CauseCustomWrite = capability.GapCustomWrite // the field's type converts values on write
 	CauseCustomSave  = capability.GapCustomSave  // the resource is stored through own code
 	CauseTransformed = "transformed"             // stored in another form, and came back empty
+	CauseNotFilled   = "not-filled"              // left empty for the firewall to fill, and came back empty
 )
 
 // ErrNotApplied: the firewall answered "saved", but reading the object
@@ -177,6 +178,73 @@ func (e *ErrApply) Error() string {
 }
 
 func (e *ErrApply) Unwrap() error { return e.Err }
+
+// ErrNotRunning: the service is switched on and was activated twice, and its
+// status says that it is stopped. The change is saved and activated, so nothing
+// stays pending. A service without anything to do can be in this state too
+// (WireGuard without an instance): a consumer shows it as a warning.
+type ErrNotRunning struct {
+	Endpoint string // the activation
+	Status   string // where the state was read
+}
+
+func (e *ErrNotRunning) Error() string {
+	return fmt.Sprintf("opnsense: %s reported success and the service is switched on, but %s says that it is stopped; look at its log on the firewall, or at what it still needs", e.Endpoint, e.Status)
+}
+
+// ErrRequires: the firewall would refuse the operation, because something else has
+// to be set first (ZeroTier deletes a network only while its service is on).
+// Nothing was sent, and the client changes no settings on its own: it is the
+// caller who knows whether they may be changed.
+type ErrRequires struct {
+	Resource, Operation, ID string
+	// What has to be true: Field of the settings In ("": of the entry itself) has
+	// the value Want, or has it in its list (Listed).
+	In, Field, Want string
+	Listed          bool
+}
+
+func (e *ErrRequires) Error() string {
+	of := "its own " + e.Field
+	if e.In != "" {
+		of = e.In + " " + e.Field
+	}
+	must := "must be"
+	if strings.Contains(e.In, "#") {
+		of, must = "an entry of "+e.In, "has the "+e.Field
+	} else if e.Listed {
+		must = "must contain"
+	}
+	return fmt.Sprintf("opnsense: %s: the firewall refuses %s until %s %s %q", e.Resource, e.Operation, of, must, e.Want)
+}
+
+// ErrExists: the add would overwrite the entry ID, which has the same value of
+// Field, without a word (a template of the captive portal with the same name).
+// Nothing was sent; change that entry with Set.
+type ErrExists struct{ Resource, ID, Field string }
+
+func (e *ErrExists) Error() string {
+	return fmt.Sprintf("opnsense: %s: entry %s has the same %s, and adding one would overwrite it", e.Resource, e.ID, e.Field)
+}
+
+// ErrIssued: Add would lose the values in Once, which only the answer of the add
+// holds. Nothing was sent; use Entries.AddIssued.
+type ErrIssued struct {
+	Resource string
+	Once     []string
+}
+
+func (e *ErrIssued) Error() string {
+	return fmt.Sprintf("opnsense: %s: the firewall shows %s only once; add it with AddIssued", e.Resource, strings.Join(e.Once, ", "))
+}
+
+// ErrNotStored: the resource is the form of a tool or an assistant, which the
+// firewall keeps in memory only: a write would answer "saved" and change nothing.
+type ErrNotStored struct{ Resource string }
+
+func (e *ErrNotStored) Error() string {
+	return fmt.Sprintf("opnsense: %s is the form of a tool, no setting: the firewall does not store it", e.Resource)
+}
 
 // ErrDecode: some fields of an object could not be decoded (an unexpected
 // shape). The other fields are returned together with this error, so a

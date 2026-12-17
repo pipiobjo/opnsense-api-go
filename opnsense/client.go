@@ -127,7 +127,12 @@ type Config struct {
 
 	Timeout      time.Duration // per request, default DefaultTimeout
 	ApplyTimeout time.Duration // apply endpoints, default DefaultApplyTimeout
-	Logger       *slog.Logger  // debug log: method, path, status, duration; never bodies or credentials
+	// ServiceWait: after an activation the client reads whether the service
+	// runs, if it is switched on, and waits this long for it, twice at most
+	// (ErrNotRunning). Default DefaultServiceWait; negative: the answer of the
+	// activation alone decides.
+	ServiceWait time.Duration
+	Logger      *slog.Logger // debug log: method, path, status, duration; never bodies or credentials
 	// HTTPClient replaces the built-in HTTP client, for example for a proxy
 	// or tracing. Its transport then decides about TLS entirely, so it
 	// cannot be combined with TLS settings (New refuses that). It must use
@@ -141,6 +146,7 @@ type Config struct {
 const (
 	DefaultTimeout      = 60 * time.Second
 	DefaultApplyTimeout = 5 * time.Minute
+	DefaultServiceWait  = 10 * time.Second
 	// DefaultExistsCacheTTL of Config.ExistsCacheTTL: about one plan.
 	DefaultExistsCacheTTL = 30 * time.Second
 )
@@ -232,6 +238,9 @@ func New(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	if cfg.ApplyTimeout == 0 {
 		cfg.ApplyTimeout = DefaultApplyTimeout
+	}
+	if cfg.ServiceWait == 0 {
+		cfg.ServiceWait = DefaultServiceWait
 	}
 	if cfg.ExistsCacheTTL == 0 {
 		cfg.ExistsCacheTTL = DefaultExistsCacheTTL
@@ -386,6 +395,9 @@ func (b *bound) writable() error {
 	if b.c.cfg.ReadOnly {
 		return &ErrReadOnly{Resource: b.id, Package: b.pkg, Have: b.version, Reason: readOnlyModeReason, Mode: true}
 	}
+	if b.api.NotStored {
+		return &ErrNotStored{Resource: b.id}
+	}
 	if b.readOnly == "" {
 		return nil
 	}
@@ -528,118 +540,6 @@ func (c *Client) forgetIDs(resource string) {
 	c.mu.Lock()
 	delete(c.listed, resource)
 	c.mu.Unlock()
-}
-
-// Pending lists the activations Apply would run: an apply endpoint, with
-// the further actions of its resource (Info.ApplyMore) after it, separated
-// by spaces.
-func (c *Client) Pending() []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	out := make([]string, 0, len(c.pending))
-	for p := range c.pending {
-		out = append(out, p)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// Apply activates saved changes: every pending apply endpoint is called
-// once. Writes alone change only the stored configuration.
-//
-// The pending list lives only in this Client: a new process (the next
-// provider run after a failed apply) starts with none. Entries.Apply and
-// Settings.Apply call their endpoint unconditionally for that reason.
-func (c *Client) Apply(ctx context.Context) error {
-	if c.cfg.ReadOnly {
-		return &ErrReadOnly{Resource: "apply", Reason: readOnlyModeReason, Mode: true}
-	}
-	var errs []error
-	for _, p := range c.Pending() {
-		if err := c.applyEndpoint(ctx, p, false); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
-// activation: the endpoints that activate saved changes of a resource, in
-// order (API.Apply, then API.ApplyMore), joined by spaces: the unit that
-// Apply, the pending list and AutoApply work on; "" without an apply
-// endpoint. Resources with the same apply endpoint but other further
-// actions are separate activations.
-func activation(a *capability.API) string {
-	if a == nil || a.Apply == "" {
-		return ""
-	}
-	return strings.Join(append([]string{a.Apply}, a.ApplyMore...), " ")
-}
-
-func (b *bound) activation() string { return activation(b.api) }
-
-// applyEndpoint runs one activation (activation): if it is pending, or
-// always with force; its endpoints in order, stopping at the first that
-// fails. A mutation that is saved while the call runs keeps it pending:
-// the generation is compared, not just cleared.
-func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error {
-	if c.cfg.ReadOnly {
-		return &ErrReadOnly{Resource: p, Reason: readOnlyModeReason, Mode: true}
-	}
-	if p == "" {
-		return nil // the resource has no apply endpoint: saved is active
-	}
-	unlock, err := c.lock(ctx, "apply:"+p)
-	if err != nil {
-		return &ErrApply{Endpoint: p, Err: err}
-	}
-	defer unlock()
-	c.mu.Lock()
-	gen, ok := c.pending[p]
-	c.mu.Unlock()
-	if !ok && !force {
-		return nil
-	}
-	for _, ep := range strings.Fields(p) {
-		var resp map[string]any
-		if err := c.t.Post(ctx, ep, nil, &resp, c.cfg.ApplyTimeout); err != nil {
-			return &ErrApply{Endpoint: ep, Err: err}
-		}
-		if !applyOK(resp) {
-			return &ErrApply{Endpoint: ep, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
-		}
-	}
-	c.mu.Lock()
-	if cur, ok := c.pending[p]; ok && cur == gen {
-		delete(c.pending, p)
-	}
-	c.mu.Unlock()
-	return nil
-}
-
-// applyOK: {"status": "ok"} from most service controllers, {"result":
-// "ok"} from some (openvpn on 26.7.9), {"response": "OK\n\n"} from actions
-// that pass on the output of a configd script (os-bind's service/dnsbl;
-// configd answers "Execute error" when the script fails). Anything else is
-// not success.
-func applyOK(resp map[string]any) bool {
-	for _, k := range []string{"status", "result", "response"} {
-		if v, _ := resp[k].(string); strings.EqualFold(strings.TrimSpace(v), "ok") {
-			return true
-		}
-	}
-	return false
-}
-
-// finish completes a mutation that reached the firewall: the apply
-// endpoint is already pending (markPending right after the request); the
-// read-back result comes first, then AutoApply. Both errors are returned,
-// so a failing apply cannot hide a value the firewall did not keep.
-func (c *Client) finish(ctx context.Context, apply string, readBack error) error {
-	var applyErr error
-	if c.cfg.AutoApply && apply != "" {
-		applyErr = c.applyEndpoint(ctx, apply, false)
-	}
-	return errors.Join(readBack, applyErr)
 }
 
 // Call sends a request to any API path of this firewall and decodes the

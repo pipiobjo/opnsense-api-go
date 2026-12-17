@@ -1,0 +1,25 @@
+= Open work: Go client
+:toc:
+
+Working list across sessions. Wrong data is corrected in the spec, never worked
+around here (`.claude/skills/follow-the-data`).
+
+== 1. Before the push
+
+[%interactive]
+* [ ] Data of generator 0.39.0 published (`joins`; `empty_filled` says that the field has
+  to be in an add). Until then `TestEveryStatementIsFollowed` runs on local data only.
+* [ ] `tools/testdata.sh` with the published data: both sets, also `testdata/catalog`.
+* [ ] Pins: data release and spec reference.
+* [ ] Integration tests on all supported series with every plugin (`tools/parallel.sh`);
+  raise `tested-floor.txt` and the coverage floors if they grew.
+* [ ] Push to `main`.
+
+== 2. Later
+
+[%interactive]
+* [ ] A service that still runs after it was switched off is not reported. The way to
+  stop it is: on, activate, off, activate. The client does not switch a service on that
+  the caller wants off, and it cannot tell this case where several settings start the
+  same service (Kea: DHCPv4 and DHCPv6). Decide when one is seen.
+* [ ] A filter of a relation: an entry it leaves out is not offered (open in the spec).

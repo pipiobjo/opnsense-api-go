@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"regexp"
 	"slices"
 	"sort"
@@ -30,18 +31,23 @@ const (
 	// KindList: []string; joined by Field.Separator on the wire, a
 	// selection map on read.
 	KindList
+	// KindRows: []map[string]string, a list of objects (Field.Rows); every
+	// object has every member.
+	KindRows
 )
 
 func (k Kind) String() string {
-	if k < KindString || k > KindList {
+	if k < KindString || k > KindRows {
 		return fmt.Sprintf("Kind(%d)", int(k))
 	}
-	return [...]string{"string", "bool", "int", "list"}[k]
+	return [...]string{"string", "bool", "int", "list", "rows"}[k]
 }
 
 // Kind of a field variant.
 func (f *Field) Kind() Kind {
 	switch {
+	case f.Rows != nil:
+		return KindRows
 	case f.Multiple || f.List != nil:
 		return KindList
 	case f.Base == "BooleanField":
@@ -75,10 +81,25 @@ func (f *Field) StaticOptions() bool {
 }
 
 // Encode turns a Go value into the wire string for this field, checking
-// its type and static options. Accepted: bool, string, []string and the
-// integer types; a string is accepted for every kind as the raw wire value
+// its type and static options. Accepted: bool, string, []string, the
+// integer types, and []map[string]string for a list of objects; a string is accepted for every kind as the raw wire value
 // if it fits the kind ("0"/"1" for booleans, digits for integers).
 func (f *Field) Encode(v any) (string, error) {
+	if f.Rows != nil {
+		switch x := v.(type) {
+		case nil:
+			return f.rowsText(nil)
+		case []map[string]string:
+			return f.rowsText(x)
+		case string:
+			rows, err := parseRows(x)
+			if err != nil {
+				return "", err
+			}
+			return f.rowsText(rows)
+		}
+		return "", fmt.Errorf("%T given for a list of objects", v)
+	}
 	var s string
 	switch x := v.(type) {
 	case string:
@@ -175,10 +196,10 @@ func asciiCase(s, c string) string {
 
 // checkValue: what the field's validators refuse that the type and the
 // options do not show: the empty value of a required field (unless an
-// empty write is ignored), and the limits of a non-empty value.
+// empty write is ignored or filled in), and the limits of a non-empty value.
 func (f *Field) checkValue(s string) error {
 	if s == "" {
-		if f.Required && !f.EmptyIgnored {
+		if f.Required && !f.EmptyIgnored && !f.EmptyFilled {
 			return errors.New("a value is required")
 		}
 		return nil
@@ -195,16 +216,8 @@ func (f *Field) checkValue(s string) error {
 		return nil
 	}
 	s = f.Stored(s) // the firewall checks the stored value
-	if l.Minimum != nil || l.Maximum != nil {
-		n, err := strconv.ParseInt(s, 10, 64)
-		switch {
-		case err != nil:
-			return errors.New("not an integer")
-		case l.Minimum != nil && n < *l.Minimum:
-			return fmt.Errorf("less than the minimum %d", *l.Minimum)
-		case l.Maximum != nil && n > *l.Maximum:
-			return fmt.Errorf("more than the maximum %d", *l.Maximum)
-		}
+	if err := l.checkRange(s, f.Kind() == KindInt); err != nil {
+		return err
 	}
 	if err := l.checkText(s, f.List); err != nil {
 		return err
@@ -214,6 +227,34 @@ func (f *Field) checkValue(s string) error {
 	}
 	return nil
 }
+
+// checkRange: the smallest and largest number. A NumericField can have
+// decimals, so anything but an integer field compares as an exact decimal.
+func (l *Limits) checkRange(s string, integer bool) error {
+	if l.Minimum == nil && l.Maximum == nil {
+		return nil
+	}
+	s = strings.TrimSuffix(s, "\n") // PHP reads past one
+	n, ok := new(big.Rat), decimalRe.MatchString(s)
+	if ok {
+		_, ok = n.SetString(s)
+	}
+	switch {
+	case integer && !(ok && n.IsInt() && !strings.Contains(s, ".")):
+		return errors.New("not an integer")
+	case !ok:
+		return errors.New("not a number")
+	case l.Minimum != nil && n.Cmp(new(big.Rat).SetInt64(*l.Minimum)) < 0:
+		return fmt.Errorf("less than the minimum %d", *l.Minimum)
+	case l.Maximum != nil && n.Cmp(new(big.Rat).SetInt64(*l.Maximum)) > 0:
+		return fmt.Errorf("more than the maximum %d", *l.Maximum)
+	}
+	return nil
+}
+
+// decimalRe: the numbers PHP and this client both read. An exponent is left
+// out: big.Rat would build a number as long as the exponent says.
+var decimalRe = regexp.MustCompile(`^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$`)
 
 // checkText: forbidden characters, the pattern and the length.
 func (l *Limits) checkText(s string, list *List) error {
@@ -364,6 +405,9 @@ func (f *Field) Wire(raw any) (string, error) {
 // order the answer listed them (from SelectionOrder); nil sorts them. The
 // order must name exactly the selected keys.
 func (f *Field) WireOrdered(raw any, order []string) (string, error) {
+	if f.Rows != nil {
+		return f.rowsWire(raw)
+	}
 	sep := f.Separator()
 	switch x := raw.(type) {
 	case nil:
@@ -478,6 +522,8 @@ func (f *Field) Decode(s string) (any, error) {
 			return nil, errors.New("integer field has a value that is not an integer")
 		}
 		return n, nil
+	case KindRows:
+		return parseRows(s)
 	case KindList:
 		if s == "" {
 			return []string{}, nil

@@ -9,10 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/pipiobjo/opnsense-api-go/internal/transport"
@@ -73,10 +71,10 @@ func (s *Settings) Apply(ctx context.Context) error {
 
 // Entry IDs are usually UUIDs, but not always: interface assignments use
 // names ("wan", "opt1"), aliases their name ("bogons"), tunables a hash.
-// Accepted are letters, digits, '_', '-' and '.', not starting with a dot,
-// at most 128 characters: safe in a URL path without escaping, and no "."
+// API keys the key in Base64 (so one or two "=" at the end). Accepted are
+// letters, digits, '_', '-' and '.', not starting with a dot, about 128 characters: safe in a URL path without escaping, and no "."
 // or ".." segment can be formed.
-var idRe = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$`)
+var idRe = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,126}(?:[A-Za-z0-9_.-]|={1,2})?$`)
 
 // ErrBadID: an entry ID contains characters no OPNsense ID has; it never
 // reaches the firewall.
@@ -91,72 +89,105 @@ func checkID(id string) error {
 
 // Add creates an entry and returns its UUID. If the read-back differs, the
 // entry exists and the UUID is returned together with ErrNotApplied.
+// A list whose add answers with values nothing shows again (Info.Once: the
+// secret of an API key) is refused here; AddIssued returns them.
 func (e *Entries) Add(ctx context.Context, v Values) (string, error) {
+	if op := e.b.api.Operations["add"]; op != nil && len(op.Once) > 0 {
+		return "", &ErrIssued{Resource: e.b.id, Once: slices.Clone(op.Once)}
+	}
+	id, _, err := e.add(ctx, v)
+	return id, err
+}
+
+// AddIssued is Add for a list whose add answers with values that are shown this
+// once (Info.Once). They are returned whenever the firewall answered with them,
+// also together with an error: the entry exists then, and they are lost
+// otherwise. For any other list it is Add, and the map is nil.
+func (e *Entries) AddIssued(ctx context.Context, v Values) (id string, once map[string]string, err error) {
+	return e.add(ctx, v)
+}
+
+func (e *Entries) add(ctx context.Context, v Values) (string, map[string]string, error) {
 	b := e.b
 	if err := b.writable(); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	op, err := b.op("add")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	body, sent, err := b.encode(v, op)
+	now, later := b.later(v, op)
+	now = b.filled(now, op)
+	body, sent, err := b.encode(now, op)
 	if err != nil {
-		return "", err
+		return "", nil, err
+	}
+	if err := b.checkLater(later); err != nil {
+		return "", nil, err
+	}
+	path, req := b.request(op, "", body)
+	if len(op.Takes) > 0 {
+		if path, err = b.takes(op, sent); err != nil {
+			return "", nil, err
+		}
+		req = nil
 	}
 	unlock, err := b.c.lock(ctx, b.api.Model)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer unlock()
 	// an add that answers without the uuid (gap id-not-returned, the
 	// hand-written adds of older controllers): the new entry is the one
 	// the search lists after it and not before; the model lock keeps this
 	// client's own writes out of between
-	var before map[string]bool
-	if op.HasGap(capability.GapIDNotReturned) {
-		if before, err = b.searchIDs(ctx); err != nil {
-			return "", err
+	var before []searchRow
+	findNew := op.HasGap(capability.GapIDNotReturned)
+	if findNew || op.Replaces != "" {
+		if before, err = b.search(ctx); err != nil {
+			return "", nil, err
 		}
 	}
-	var resp map[string]any
-	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
-		return "", err
+	if err := b.replaces(op, before, sent); err != nil {
+		return "", nil, err
 	}
-	if err := b.result(resp, "saved", "add", ""); err != nil {
-		return "", err
+	if err := b.requires(ctx, op, "add", "", body, nil); err != nil {
+		return "", nil, err
+	}
+	var resp map[string]any
+	if err := b.c.post(ctx, path, req, &resp, b.activation()); err != nil {
+		return "", nil, err
+	}
+	once := issued(op, resp)
+	if err := b.result(resp, op.Answer, "add", ""); err != nil {
+		return "", once, err
 	}
 	b.c.markPending(b.activation())
 	id, _ := resp["uuid"].(string)
-	if id == "" && before != nil {
+	if id == "" && findNew {
 		b.c.forgetIDs(b.id)
-		after, err := b.searchIDs(ctx)
+		after, err := b.search(ctx)
 		if err != nil {
-			return "", err
+			return "", once, err
 		}
-		var fresh []string
-		for x := range after {
-			if !before[x] {
-				fresh = append(fresh, x)
-			}
-		}
-		if len(fresh) == 1 {
-			id = fresh[0]
-		}
+		id = newEntry(op, before, after, resp)
 	}
-	if checkID(id) != nil {
+	if b.checkID(id) != nil {
 		// "saved" without a usable id: the entry was probably created
-		return "", &ErrUnexpectedAnswer{Resource: b.id, Operation: "add", Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
+		return "", once, b.unexpected("add", "", resp)
 	}
 	rb := b.readBack(ctx, id, sent, op)
 	unlock() // an apply can take minutes; other changes to the model need not wait
-	return id, b.c.finish(ctx, b.activation(), rb)
+	if len(later) > 0 {
+		rb = errors.Join(rb, e.Set(ctx, id, later))
+	}
+	return id, once, b.c.finish(ctx, b.activation(), rb)
 }
 
 // Get reads one entry; ErrNotFound if it does not exist. With an
 // *ErrDecode error the decodable fields are returned as well.
 func (e *Entries) Get(ctx context.Context, id string) (Values, error) {
-	if err := checkID(id); err != nil {
+	if err := e.b.checkID(id); err != nil {
 		return nil, err
 	}
 	obj, order, err := e.b.exists(ctx, id, true)
@@ -169,7 +200,7 @@ func (e *Entries) Get(ctx context.Context, id string) (Values, error) {
 // GetRaw reads one entry as the firewall returns it (without the wrapper
 // key), for debugging and for values the typed model does not cover.
 func (e *Entries) GetRaw(ctx context.Context, id string) (map[string]any, error) {
-	if err := checkID(id); err != nil {
+	if err := e.b.checkID(id); err != nil {
 		return nil, err
 	}
 	return e.b.getObject(ctx, id)
@@ -181,7 +212,7 @@ func (e *Entries) Set(ctx context.Context, id string, v Values) error {
 	if err := b.writable(); err != nil {
 		return err
 	}
-	if err := checkID(id); err != nil {
+	if err := b.checkID(id); err != nil {
 		return err
 	}
 	op, err := b.op("set")
@@ -201,14 +232,22 @@ func (e *Entries) Set(ctx context.Context, id string, v Values) error {
 	// under that UUID (seen on 26.7.9), which would silently undo a delete.
 	// The model lock keeps this client's own deletes out of the gap; a
 	// delete by someone else in between cannot be excluded.
-	if _, _, err := b.exists(ctx, id, false); err != nil {
+	obj, order, err := b.exists(ctx, id, false)
+	if err != nil {
+		return err
+	}
+	if err := b.complete(body, sent, op, obj, order); err != nil {
+		return err
+	}
+	if err := b.requires(ctx, op, "set", id, body, obj); err != nil {
 		return err
 	}
 	var resp map[string]any
-	if err := b.c.post(ctx, b.path(op, id), map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
+	path, req := b.request(op, id, body)
+	if err := b.c.post(transport.Hide(ctx, b.hidden(id)), path, req, &resp, b.activation()); err != nil {
 		return err
 	}
-	if err := b.result(resp, "saved", "set", id); err != nil {
+	if err := b.result(resp, op.Answer, "set", id); err != nil {
 		return err
 	}
 	b.c.markPending(b.activation())
@@ -224,7 +263,7 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 	if err := b.writable(); err != nil {
 		return err
 	}
-	if err := checkID(id); err != nil {
+	if err := b.checkID(id); err != nil {
 		return err
 	}
 	op, err := b.op("del")
@@ -239,15 +278,28 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 	// the confirmation below searches afresh; an answer "not found"
 	// returns before it, so drop what Get remembers
 	b.c.forgetIDs(b.id)
+	if len(op.Requires) > 0 {
+		obj, err := b.getObject(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := b.requires(ctx, op, "del", id, nil, obj); err != nil {
+			return err
+		}
+	}
 	var resp map[string]any
-	if err := b.c.post(ctx, b.path(op, id), nil, &resp, b.activation()); err != nil {
+	if err := b.c.post(transport.Hide(ctx, b.hidden(id)), b.path(op, id), nil, &resp, b.activation()); err != nil {
 		return err
 	}
-	if r, _ := resp["result"].(string); r == "not found" {
+	says := op.Answer
+	if says == nil {
+		says = deletedAnswer
+	}
+	if r, _ := resp[says.Key].(string); r == capability.NotFound {
 		return ErrNotFound
 	}
-	if _, answered := resp["result"]; answered || !op.HasGap(capability.GapResultNotReturned) {
-		if err := b.result(resp, "deleted", "del", id); err != nil {
+	if _, answered := resp[says.Key]; answered || !op.HasGap(capability.GapResultNotReturned) {
+		if err := b.result(resp, says, "del", id); err != nil {
 			return err
 		}
 	} // else: the endpoint answers nothing; the check below decides
@@ -255,9 +307,9 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 	var confirm error
 	if _, _, err := b.exists(ctx, id, false); !errors.Is(err, ErrNotFound) {
 		if err == nil {
-			confirm = &ErrStillExists{Resource: b.id, ID: id}
+			confirm = &ErrStillExists{Resource: b.id, ID: b.shown(id)}
 		} else {
-			confirm = fmt.Errorf("opnsense: %s %s: confirming the delete: %w", b.id, id, err)
+			confirm = fmt.Errorf("opnsense: %s %s: confirming the delete: %w", b.id, b.shown(id), err)
 		}
 	}
 	unlock()
@@ -273,7 +325,7 @@ func (e *Entries) Toggle(ctx context.Context, id string, enabled bool) error {
 	if err := b.writable(); err != nil {
 		return err
 	}
-	if err := checkID(id); err != nil {
+	if err := b.checkID(id); err != nil {
 		return err
 	}
 	op, err := b.op("toggle")
@@ -303,7 +355,7 @@ func (e *Entries) Toggle(ctx context.Context, id string, enabled bool) error {
 		}
 	}
 	var resp map[string]any
-	if err := b.c.post(ctx, p, nil, &resp, b.activation()); err != nil {
+	if err := b.c.post(transport.Hide(ctx, b.hidden(id)), p, nil, &resp, b.activation()); err != nil {
 		return err
 	}
 	b.c.markPending(b.activation()) // the toggle reached the firewall
@@ -464,11 +516,21 @@ func (s *Settings) Set(ctx context.Context, v Values) error {
 		return err
 	}
 	defer unlock()
+	if len(op.Needs) > 0 || len(op.Sends) > 0 || b.keepsEmpty(sent) {
+		obj, order, err := b.getObjectOrder(ctx, "")
+		if err != nil {
+			return err
+		}
+		if err := b.complete(body, sent, op, obj, order); err != nil {
+			return err
+		}
+	}
 	var resp map[string]any
-	if err := b.c.post(ctx, op.Path, map[string]any{b.wrapper(op): body}, &resp, b.activation()); err != nil {
+	path, req := b.request(op, "", body)
+	if err := b.c.post(ctx, path, req, &resp, b.activation()); err != nil {
 		return err
 	}
-	if err := b.result(resp, "saved", "set", ""); err != nil {
+	if err := b.result(resp, op.Answer, "set", ""); err != nil {
 		return err
 	}
 	b.c.markPending(b.activation())
@@ -486,19 +548,6 @@ func (b *bound) op(name string) (*capability.Operation, error) {
 	return b.api.Operations[name], nil
 }
 
-func (b *bound) wrapper(op *capability.Operation) string {
-	if op.Wrapper != "" {
-		return op.Wrapper
-	}
-	return b.api.Wrapper
-}
-
-// path appends already validated segments (UUIDs, "0"/"1"); the transport
-// checks the result again.
-func (b *bound) path(op *capability.Operation, args ...string) string {
-	return op.Path + "/" + strings.Join(args, "/")
-}
-
 func hasMethod(op *capability.Operation, m string) bool {
 	for _, x := range op.Methods {
 		if strings.EqualFold(x, m) {
@@ -506,210 +555,6 @@ func hasMethod(op *capability.Operation, m string) bool {
 		}
 	}
 	return false
-}
-
-// encode checks and encodes values: nested request body and the sent wire
-// value per field (for the read-back).
-// Required fields are not checked here: the model's "required" is not
-// reliable for add (controllers fill some of them, e.g. the traffic shaper
-// pipe number), and the firewall reports a missing value as ErrValidation.
-func (b *bound) encode(v Values, op *capability.Operation) (map[string]any, map[string]string, error) {
-	names := make([]string, 0, len(v))
-	for k := range v {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	body := map[string]any{}
-	sent := map[string]string{}
-	problems := map[string]string{}
-	for _, name := range names {
-		f := b.res.FieldFor(name, b.frag)
-		if f == nil {
-			return nil, nil, &ErrFieldNotAvailable{Resource: b.id, Field: name, Package: b.pkg, Have: b.version,
-				AvailableIn: b.c.versions(b.pkg, b.fieldFragments(name))}
-		}
-		if f.ServerSet {
-			problems[name] = "set by the firewall; it cannot be written"
-			continue
-		}
-		if f.Volatile {
-			problems[name] = "not stored by the firewall (volatile); it cannot be managed"
-			continue
-		}
-		if how, ok := op.Overwrites(name); ok {
-			problems[name] = how + "; a value sent would be overwritten"
-			continue
-		}
-		s, err := f.Encode(v[name])
-		if err != nil {
-			problems[name] = err.Error()
-			continue
-		}
-		if err := setPath(body, name, s); err != nil {
-			problems[name] = err.Error()
-			continue
-		}
-		sent[name] = s
-	}
-	if len(problems) > 0 {
-		return nil, nil, &ErrInvalid{Resource: b.id, Problems: problems}
-	}
-	return body, sent, nil
-}
-
-// fieldFragments: fragments in which the resource has this field.
-func (b *bound) fieldFragments(name string) []string {
-	var out []string
-	for _, h := range b.res.In {
-		if b.res.FieldFor(name, h) != nil {
-			out = append(out, h)
-		}
-	}
-	return out
-}
-
-func setPath(m map[string]any, path, value string) error {
-	parts := strings.Split(path, ".")
-	for _, p := range parts[:len(parts)-1] {
-		next, ok := m[p]
-		if !ok {
-			child := map[string]any{}
-			m[p] = child
-			m = child
-			continue
-		}
-		child, ok := next.(map[string]any)
-		if !ok {
-			return fmt.Errorf("%s is a field, not a container", p)
-		}
-		m = child
-	}
-	if _, ok := m[parts[len(parts)-1]].(map[string]any); ok {
-		return fmt.Errorf("%s is a container, not a field", path)
-	}
-	m[parts[len(parts)-1]] = value
-	return nil
-}
-
-func lookup(m map[string]any, path string) (any, bool) {
-	var cur any = m
-	for _, p := range strings.Split(path, ".") {
-		obj, ok := cur.(map[string]any)
-		if !ok {
-			return nil, false
-		}
-		cur, ok = obj[p]
-		if !ok {
-			return nil, false
-		}
-	}
-	return cur, true
-}
-
-// OfferedOptions returns the options the firewall offers for a field of a
-// new entry, read from its empty-entry template: the static options and
-// those it fills in at runtime (certificates, interfaces, aliases, other
-// entries), which the capability data cannot list (FieldInfo.Options holds
-// only the static ones). Use it to pick or check a reference before Add.
-func (e *Entries) OfferedOptions(ctx context.Context, name string) ([]Option, error) {
-	return e.b.offered(ctx, name)
-}
-
-// OfferedOptions returns the options the firewall offers for a settings
-// field now (see Entries.OfferedOptions).
-func (s *Settings) OfferedOptions(ctx context.Context, name string) ([]Option, error) {
-	return s.b.offered(ctx, name)
-}
-
-func (b *bound) offered(ctx context.Context, name string) ([]Option, error) {
-	if b.res.FieldFor(name, b.frag) == nil {
-		return nil, &ErrFieldNotAvailable{Resource: b.id, Field: name, Package: b.pkg, Have: b.version,
-			AvailableIn: b.c.versions(b.pkg, b.fieldFragments(name))}
-	}
-	obj, err := b.template(ctx)
-	if err != nil {
-		return nil, err
-	}
-	opts, err := b.offeredIn(obj, name)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Option, len(opts))
-	for i, o := range opts {
-		out[i] = Option{Value: o.Value, Label: o.Label}
-	}
-	return out, nil
-}
-
-// template reads the settings, or the template of a new entry (the get
-// without an id, Operation.Template; some lists have none).
-func (b *bound) template(ctx context.Context) (map[string]any, error) {
-	if b.res.Kind == "entries" {
-		if op, err := b.op("get"); err != nil {
-			return nil, err
-		} else if !op.Template() {
-			return nil, fmt.Errorf("opnsense: %s: the firewall offers no template of a new entry", b.id)
-		}
-	}
-	return b.getObject(ctx, "")
-}
-
-// offeredIn: the options of field name in a template.
-func (b *bound) offeredIn(obj map[string]any, name string) ([]capability.Option, error) {
-	raw, ok := lookup(obj, name)
-	if !ok {
-		return nil, fmt.Errorf("opnsense: %s: field %q missing in the answer", b.id, name)
-	}
-	opts, err := capability.Offered(raw)
-	if err != nil {
-		return nil, fmt.Errorf("opnsense: %s: field %q: %w", b.id, name, err)
-	}
-	return opts, nil
-}
-
-// checkOffered checks the values of fields that accept only keys the
-// firewall offers (FieldInfo.OfferedOnly) against one read of the template.
-// Values that do not encode are left to Check.
-func (b *bound) checkOffered(ctx context.Context, v Values) error {
-	var names []string
-	for name := range v {
-		if f := b.res.FieldFor(name, b.frag); f != nil && f.OfferedOnly() {
-			names = append(names, name)
-		}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	slices.Sort(names)
-	obj, err := b.template(ctx)
-	if err != nil {
-		return err
-	}
-	problems := map[string]string{}
-	for _, name := range names {
-		f := b.res.FieldFor(name, b.frag)
-		s, err := f.Encode(v[name])
-		if err != nil || s == "" {
-			continue
-		}
-		opts, err := b.offeredIn(obj, name)
-		if err != nil {
-			return err
-		}
-		keys := make([]string, 0, len(opts))
-		for _, o := range opts {
-			if o.Value != "" {
-				keys = append(keys, o.Value)
-			}
-		}
-		if err := f.CheckOffered(s, keys); err != nil {
-			problems[name] = err.Error()
-		}
-	}
-	if len(problems) > 0 {
-		return &ErrInvalid{Resource: b.id, Problems: problems}
-	}
-	return nil
 }
 
 // getObject reads the object (entry with id, or the settings with id "")
@@ -723,6 +568,18 @@ func (b *bound) getObject(ctx context.Context, id string) (map[string]any, error
 // selection map, by field path (capability.SelectionOrder): decoding loses
 // it, and for a list field that keeps the order written it is the value.
 func (b *bound) getObjectOrder(ctx context.Context, id string) (map[string]any, map[string][]string, error) {
+	if b.api.Operations["get"] == nil && b.api.Operations["search"] != nil && id != "" {
+		rows, err := b.search(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		b.c.rememberIDs(b.id, rows)
+		r, ok := rowOf(rows, id)
+		if !ok {
+			return nil, nil, ErrNotFound
+		}
+		return r.object(), nil, nil
+	}
 	obj, msg, err := b.getObjectRaw(ctx, id)
 	if err != nil {
 		return nil, nil, err
@@ -732,7 +589,10 @@ func (b *bound) getObjectOrder(ctx context.Context, id string) (map[string]any, 
 		return nil, nil, err
 	}
 	op, _ := b.op("get")
-	prefix := b.wrapper(op) + "."
+	prefix := ""
+	if w := b.wrapper(op); w != "" {
+		prefix = w + "."
+	}
 	if op.Outer != "" {
 		prefix = op.Outer + "." + prefix
 	}
@@ -745,6 +605,14 @@ func (b *bound) getObjectOrder(ctx context.Context, id string) (map[string]any, 
 	return obj, inner, nil
 }
 
+// reads: the operation entries are read with, the search where there is no get.
+func (b *bound) reads() *capability.Operation {
+	if op := b.api.Operations["get"]; op != nil {
+		return op
+	}
+	return b.api.Operations["search"]
+}
+
 func (b *bound) getObjectRaw(ctx context.Context, id string) (map[string]any, json.RawMessage, error) {
 	op, err := b.op("get")
 	if err != nil {
@@ -755,11 +623,11 @@ func (b *bound) getObjectRaw(ctx context.Context, id string) (map[string]any, js
 		p = b.path(op, id)
 	}
 	var msg json.RawMessage
-	if err := b.c.t.Get(ctx, p, nil, &msg); err != nil {
+	if err := b.c.t.Get(transport.Hide(ctx, b.hidden(id)), p, nil, &msg); err != nil {
 		return nil, nil, err
 	}
 	obj, err := b.unwrap(msg, id)
-	return obj, msg, err
+	return split(op, obj), msg, err
 }
 
 // unwrap decodes a get answer and returns the object below its keys.
@@ -782,6 +650,9 @@ func (b *bound) unwrap(msg json.RawMessage, id string) (map[string]any, error) {
 		if root, ok = root[op.Outer].(map[string]any); !ok {
 			return nil, fmt.Errorf("opnsense: %s: key %q missing in the answer", b.id, op.Outer)
 		}
+	}
+	if b.wrapper(op) == "" {
+		return root, nil
 	}
 	inner := root[b.wrapper(op)]
 	if l, isList := inner.([]any); isList && len(l) == 0 && id == "" {
@@ -813,6 +684,9 @@ func (b *bound) unwrap(msg json.RawMessage, id string) (map[string]any, error) {
 // "exists" would let Set recreate an entry deleted elsewhere.
 func (b *bound) exists(ctx context.Context, id string, cached bool) (map[string]any, map[string][]string, error) {
 	obj, order, err := b.getObjectOrder(ctx, id)
+	if b.api.Operations["get"] == nil {
+		return obj, order, err // read from the search, which decides
+	}
 	if (err == nil || errors.Is(err, ErrNotFound)) && b.getDecides(ctx) {
 		return obj, order, err
 	}
@@ -824,13 +698,11 @@ func (b *bound) exists(ctx context.Context, id string, cached bool) (map[string]
 	}
 	rows, serr := b.search(ctx)
 	if serr != nil {
-		return nil, nil, fmt.Errorf("opnsense: %s: checking that %s exists: %w", b.id, id, serr)
+		return nil, nil, fmt.Errorf("opnsense: %s: checking that %s exists: %w", b.id, b.shown(id), serr)
 	}
 	b.c.rememberIDs(b.id, rows)
-	for _, r := range rows {
-		if r.id == id {
-			return obj, order, err
-		}
+	if _, ok := rowOf(rows, id); ok {
+		return obj, order, err
 	}
 	return nil, nil, ErrNotFound
 }
@@ -863,152 +735,6 @@ func (b *bound) getDecides(ctx context.Context) bool {
 	b.c.getDecides[b.id] = v
 	b.c.mu.Unlock()
 	return v
-}
-
-// searchRow is one row of a search answer: the entry's ID and its fields
-// as the search returns them.
-type searchRow struct {
-	id  string
-	raw map[string]any
-}
-
-// searchIDs: the ids the entry list's search shows.
-func (b *bound) searchIDs(ctx context.Context) (map[string]bool, error) {
-	rows, err := b.search(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := make(map[string]bool, len(rows))
-	for _, r := range rows {
-		ids[r.id] = true
-	}
-	return ids, nil
-}
-
-// search returns all rows of the entry list in one request.
-func (b *bound) search(ctx context.Context) ([]searchRow, error) {
-	op, err := b.op("search")
-	if err != nil {
-		return nil, err
-	}
-	var resp struct {
-		Rows  []map[string]any `json:"rows"`
-		Total *int             `json:"total"`
-	}
-	if hasMethod(op, "POST") {
-		err = b.c.t.Search(ctx, op.Path, &resp)
-	} else {
-		err = b.c.t.Get(ctx, op.Path, url.Values{"current": {"1"}, "rowCount": {"-1"}}, &resp)
-	}
-	if err != nil {
-		return nil, err
-	}
-	rows := make([]searchRow, 0, len(resp.Rows))
-	for _, r := range resp.Rows {
-		id, _ := r["uuid"].(string)
-		if checkID(id) != nil {
-			return nil, fmt.Errorf("opnsense: %s: search returned a row without a valid id", b.id)
-		}
-		rows = append(rows, searchRow{id, r})
-	}
-	// fewer rows than the total: the answer was paged or cut, the list is
-	// incomplete. More rows than the total is OPNsense's doing: the
-	// firewall/d_nat search of 26.1 adds two anti-lockout rules
-	// ("lockout_0", "lockout_1") that it does not count (ADR 0001).
-	if resp.Total != nil && len(rows) < *resp.Total {
-		return nil, &ErrIncompleteList{Resource: b.id, Got: len(rows), Total: *resp.Total}
-	}
-	return rows, nil
-}
-
-// field returns a field of a search row. OPNsense's search flattens an
-// entry to dotted keys ("general.enabled"); a search of its own may nest.
-// Keys starting with "%" are display texts and never match a field name.
-func (r searchRow) field(name string) (any, bool) {
-	if v, ok := r.raw[name]; ok {
-		return v, true
-	}
-	return lookup(r.raw, name)
-}
-
-// transformed: the add or set operation stores the field in another form
-// than sent (base64, for example).
-func (b *bound) transformed(name string) bool {
-	for _, op := range []string{"add", "set"} {
-		if o := b.api.Operations[op]; o != nil && o.Transforms(name) {
-			return true
-		}
-	}
-	return false
-}
-
-// searchShows: a search row shows the field as get does. The search
-// returns the stored value; get differs for a transformed field (the
-// controller converts it back, as os-nginx error pages on 26.7.9) and for
-// a field type with its own read code that renders a string
-// (custom-read-shape: JsonAuditField shows "" on get but its JSON in the
-// search). Option and relation fields (read shape "select") render the
-// same value as a map, which decoding turns back into the stored value.
-func (b *bound) searchShows(name string) bool {
-	f := b.res.FieldFor(name, b.frag)
-	if f == nil || b.transformed(name) {
-		return false
-	}
-	return !f.CustomReadShape() || f.ReadShape == "select"
-}
-
-// decodeRow decodes the fields of a search row that it shows as get does;
-// problems go to bad, keyed "<id> <field>".
-func (b *bound) decodeRow(r searchRow, bad map[string]string) Values {
-	out, problems := b.decodeWith(func(name string) (any, bool) {
-		if !b.searchShows(name) {
-			return nil, false
-		}
-		return r.field(name)
-	}, nil)
-	for f, p := range problems {
-		bad[r.id+" "+f] = p
-	}
-	return out
-}
-
-// matches: every wanted wire value equals the entry's. A field the search
-// row lacks is read from the entry itself.
-func (b *bound) matches(ctx context.Context, r searchRow, want map[string]string) (bool, error) {
-	var obj map[string]any
-	var order map[string][]string
-	for name, s := range want {
-		raw, ok := r.field(name)
-		var keys []string
-		if !ok || !b.searchShows(name) {
-			if obj == nil {
-				var err error
-				obj, order, err = b.getObjectOrder(ctx, r.id)
-				if errors.Is(err, ErrNotFound) {
-					// a row that is no stored entry: 26.1's firewall/d_nat
-					// search adds anti-lockout rules ("lockout_0") get
-					// does not know
-					return false, nil
-				}
-				if err != nil {
-					return false, fmt.Errorf("opnsense: %s %s: reading a field the search does not show: %w", b.id, r.id, err)
-				}
-			}
-			if raw, ok = lookup(obj, name); !ok {
-				return false, nil
-			}
-			keys = order[name]
-		}
-		f := b.res.FieldFor(name, b.frag)
-		got, err := f.WireOrdered(raw, keys)
-		if err != nil {
-			return false, &ErrDecode{Resource: b.id, Fields: map[string]string{r.id + " " + name: err.Error()}}
-		}
-		if !f.SameWire(s, got) {
-			return false, nil
-		}
-	}
-	return true, nil
 }
 
 // decodeErr is nil without problems, else an *ErrDecode.
@@ -1054,82 +780,18 @@ func (b *bound) decodeWith(get func(string) (any, bool), order map[string][]stri
 	return out, bad
 }
 
-// readBack compares what was sent with what the firewall now returns.
-// Write-only fields (never returned) are skipped; volatile fields are never
-// sent (encode refuses them); transformed fields (stored in another form by
-// this endpoint) must at least not come back empty.
-func (b *bound) readBack(ctx context.Context, id string, sent map[string]string, op *capability.Operation) error {
-	obj, order, err := b.getObjectOrder(ctx, id)
-	if err != nil {
-		return fmt.Errorf("opnsense: %s: reading back after the write: %w", b.id, err)
-	}
-	var diffs []FieldDiff
-	names := make([]string, 0, len(sent))
-	for k := range sent {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		f := b.res.FieldFor(name, b.frag)
-		if f.WriteOnly || f.Volatile {
-			continue
-		}
-		if op != nil && op.Transforms(name) {
-			// stored in another form: the value cannot be compared, but a
-			// value sent must not come back empty
-			if raw, ok := lookup(obj, name); sent[name] != "" && (!ok || raw == nil || raw == "") {
-				diffs = append(diffs, FieldDiff{Field: name, Sent: sent[name], Got: "", Cause: CauseTransformed})
-			}
-			continue
-		}
-		raw, ok := lookup(obj, name)
-		got := "(missing)"
-		if ok {
-			if got, err = f.WireOrdered(raw, order[name]); err != nil {
-				got = "(" + err.Error() + ")"
-				ok = false
-			}
-		}
-		if !ok || !f.SameWire(f.Stored(sent[name]), got) {
-			d := FieldDiff{Field: name, Sent: sent[name], Got: got}
-			switch {
-			case f.CustomWrite():
-				d.Cause = CauseCustomWrite
-			case b.api.CustomSave():
-				d.Cause = CauseCustomSave
-			}
-			diffs = append(diffs, d)
-		}
-	}
-	if len(diffs) > 0 {
-		e := &ErrNotApplied{Resource: b.id, ID: id, Diffs: diffs}
-		var hints []string
-		if op.HasGap(capability.GapOverlayUnknown) {
-			hints = append(hints, op.Path+" overwrites fields it does not declare (gap overlay-unknown)")
-		}
-		for _, d := range diffs {
-			switch d.Cause {
-			case CauseCustomWrite:
-				hints = append(hints, d.Field+": its field type converts values on write (gap custom-write)")
-			case CauseCustomSave:
-				hints = append(hints, "the firewall stores "+b.id+" through its own code, which may change or drop values that do not apply to the rest of the entry (gap custom-save)")
-			}
-		}
-		e.Hint = strings.Join(uniq(hints), "; ")
-		return e
-	}
-	return nil
-}
+// deletedAnswer is the base class's answer to a delete.
+var deletedAnswer = &capability.Answer{Key: "result", Saved: "deleted", Failed: "failed"}
 
-// result checks the "result" of a mutation (operation op on entry id).
-// "failed" is a validation error and changed nothing; any other answer
+// result checks the answer of a mutation (operation op on entry id); a nil
+// means {"result": "saved"}. A refusal is a validation error and changed nothing; any other answer
 // may have changed something, so the apply endpoint is marked pending.
-func (b *bound) result(resp map[string]any, want, op, id string) error {
-	r, _ := resp["result"].(string)
-	if r == want {
+func (b *bound) result(resp map[string]any, a *capability.Answer, op, id string) error {
+	saved, refused := a.Judge(resp)
+	if saved {
 		return nil
 	}
-	if r == "failed" {
+	if refused {
 		e := &ErrValidation{Resource: b.id, Fields: map[string]string{}}
 		vals, _ := resp["validations"].(map[string]any)
 		for k, msg := range vals {
@@ -1137,15 +799,26 @@ func (b *bound) result(resp map[string]any, want, op, id string) error {
 			if _, rest, ok := strings.Cut(k, "."); ok {
 				k = rest
 			}
+			k = b.named(op, k)
 			e.Fields[k] = transport.Trunc([]byte(fmt.Sprint(msg)))
 		}
-		if len(e.Fields) == 0 {
+		if len(e.Fields) == 0 && !b.res.Issues() {
 			e.Body = transport.Trunc([]byte(fmt.Sprint(resp)))
 		}
 		return e
 	}
 	b.c.markPending(b.activation())
-	return &ErrUnexpectedAnswer{Resource: b.id, Operation: op, ID: id, Answer: transport.Trunc([]byte(fmt.Sprint(resp)))}
+	return b.unexpected(op, id, resp)
+}
+
+// unexpected: an answer nobody can interpret. That of an API key is left out, it
+// can hold the secret.
+func (b *bound) unexpected(op, id string, resp map[string]any) error {
+	e := &ErrUnexpectedAnswer{Resource: b.id, Operation: op, ID: b.shown(id)}
+	if !b.res.Issues() {
+		e.Answer = transport.Trunc([]byte(fmt.Sprint(resp)))
+	}
+	return e
 }
 
 // uniq keeps the first occurrence of each string, in order.

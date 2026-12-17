@@ -25,6 +25,10 @@ type FieldInfo struct {
 	// Required: the model marks the field as required. The firewall may
 	// fill some required fields itself on add.
 	Required bool
+	// EmptyFilled: left out or empty, the firewall stores a value of its
+	// own (the next free number); never Required. Writing "" again can
+	// choose another value: keep the one read.
+	EmptyFilled bool
 	// RuntimeRequired: the contract test found the firewall requiring this
 	// field although the model does not mark it (for example the server of
 	// an Unbound host override). Treat it as required for a write.
@@ -46,8 +50,29 @@ type FieldInfo struct {
 	// says password, secret, key, token, passphrase, community and the
 	// like (capability.Field.Secret has the rule). It errs towards hiding.
 	Secret bool
-	// Volatile: not stored; it cannot be managed.
-	Volatile bool
+	// Volatile: not stored; it cannot be managed, unless Input: then it is a
+	// value the write uses (the data a certificate is issued with). Send it with
+	// an add; what reads back says nothing about it and is never compared.
+	Volatile, Input bool
+	// Numbered: an entry added without it gets a number from the firewall (the
+	// order of rules); optional, and read back where none was given.
+	Numbered bool
+	// MayChange: the firewall can store another value than the one sent (a
+	// password is hashed); it is not compared.
+	MayChange bool
+	// AddOnly: given with an add and fixed afterwards; a consumer replaces the
+	// entry to change it. Only in Info, not in Schemas.
+	AddOnly bool
+	// Fixed: names an entry that belongs to the firewall (a ruleset): the entry
+	// can be changed, not added or deleted, and this field not at all. Only in
+	// Info, not in Schemas.
+	Fixed bool
+	// StoredIn: the value is kept elsewhere, where another resource can have it
+	// too: manage it in one place, and warn when both are.
+	StoredIn string
+	// Unconfirmed: why no test wrote the field and read it back; "" when one did,
+	// or for a resource without a test. Only in Info, not in Schemas.
+	Unconfirmed string
 	// CustomWrite: the field's type converts values on write in a way the
 	// data does not describe, so a value may read back in another form.
 	// Conversions the data describes (Write, Case) never count as a
@@ -128,7 +153,7 @@ func (f RelationFilter) Match(value string) (match, known bool) {
 
 // relatedResources maps "<model class>#<items>" (class in lower case with
 // backslashes, as PHP compares class names) to the entry resources of the
-// data that serve that list, sorted.
+// data that serve that list, sorted: those whose ids a relation field takes.
 func relatedResources(data *capability.Set) map[string][]string {
 	out := map[string][]string{}
 	for _, d := range data.Docs {
@@ -139,6 +164,9 @@ func relatedResources(data *capability.Set) map[string][]string {
 			}
 			item, _, _ = strings.Cut(item, "@")
 			for _, a := range r.API {
+				if a.Keyed() != "" {
+					continue // named by a key of the firewall; a relation holds the UUID, which the list does not show
+				}
 				k := relationKey(a.Model, item)
 				if !slices.Contains(out[k], id) {
 					out[k] = append(out[k], id)
@@ -237,7 +265,28 @@ type Info struct {
 	// set the data does not describe, as the hand-written one of
 	// OPNsense's cron jobs): a consumer replaces the entry instead.
 	Updatable bool
+	// Once: what only the answer of an add holds (the secret of an API key):
+	// Entries.AddIssued returns it, and Add refuses.
+	Once []string
+	// Addable: entries can be added and deleted; false for a list whose entries
+	// belong to the firewall.
+	Addable bool
+	// NotStored: the form of a tool or an assistant, no setting: writes are
+	// refused (ErrNotStored), and Resources and Schemas leave it out.
+	NotStored bool
 	Fields    map[string]FieldInfo
+}
+
+// Unconfirmed names the given fields no test wrote and read back, with the
+// reason: a consumer warns when one of them is written.
+func (in Info) Unconfirmed(v Values) map[string]string {
+	out := map[string]string{}
+	for name := range v {
+		if why := in.Fields[name].Unconfirmed; why != "" {
+			out[name] = why
+		}
+	}
+	return out
 }
 
 // VerifiedOn names the release the contract test ran on for this
@@ -273,6 +322,7 @@ func (b *bound) info() Info {
 	in := Info{ID: b.id, Kind: b.res.Kind, Package: b.pkg, Version: b.version,
 		SharedWith: slices.Clone(b.res.SharedWith), ReadOnly: b.readOnly, Apply: b.api.Apply,
 		ApplyMore: slices.Clone(b.api.ApplyMore), Updatable: b.api.Operations["set"] != nil, OutsideData: b.readOnly != "",
+		NotStored: b.api.NotStored, Addable: b.api.Operations["add"] != nil,
 		Fields: map[string]FieldInfo{}}
 	if b.c.cfg.ReadOnly {
 		in.ReadOnly = readOnlyModeReason
@@ -285,7 +335,20 @@ func (b *bound) info() Info {
 	for name, f := range b.res.FieldsFor(b.frag) {
 		fi := fieldInfo(name, f, runtime, b.c.related)
 		fi.Overwritten = b.overwritten(name)
+		fi.Fixed = name == b.api.Keyed()
+		for _, op := range []string{"add", "set"} {
+			fi.MayChange = fi.MayChange || b.api.Operations[op].MayChange(name)
+		}
+		if add := b.api.Operations["add"]; add != nil {
+			fi.AddOnly = slices.Contains(add.Takes, name)
+		}
+		if b.verified != nil {
+			fi.Unconfirmed = b.verified.Unconfirmed[name]
+		}
 		in.Fields[name] = fi
+	}
+	if add := b.api.Operations["add"]; add != nil {
+		in.Once = slices.Clone(add.Once)
 	}
 	if b.verified != nil && in.Verified != nil {
 		in.Verified.Sample = b.sample(b.verified.Sample)
@@ -296,6 +359,11 @@ func (b *bound) info() Info {
 // overwritten: a write operation of the resource (add or set of an entry
 // list, set of settings) overwrites the field.
 func (b *bound) overwritten(name string) bool {
+	if add := b.api.Operations["add"]; add != nil && len(add.Takes) > 0 {
+		// the add takes the field, or an update after it does (split)
+		now, later := b.later(Values{name: nil}, add)
+		return len(later) == 0 && (len(now) == 0 || !slices.Contains(add.Takes, name))
+	}
 	for _, op := range []string{"add", "set"} {
 		if o := b.api.Operations[op]; o != nil {
 			if _, ok := o.Overwrites(name); ok {
@@ -334,7 +402,7 @@ func (b *bound) sample(raw map[string]any) Values {
 func fieldInfo(name string, f *capability.Field, runtime []string, related map[string][]string) FieldInfo {
 	c := f.Clone()
 	fi := FieldInfo{Name: name, Type: c.Type, Kind: c.Kind(), Multiple: c.Multiple,
-		Required: c.Required, RuntimeRequired: slices.Contains(runtime, name),
+		Required: c.Required && !c.EmptyFilled && !c.Numbered, Numbered: c.Numbered, Input: c.Input, StoredIn: c.StoredIn, EmptyFilled: c.EmptyFilled, RuntimeRequired: slices.Contains(runtime, name),
 		ServerSet: c.ServerSet, WriteOnly: c.WriteOnly, Secret: c.Secret(name), Volatile: c.Volatile, CustomWrite: c.CustomWrite(),
 		Default: c.Default, StaticOptions: c.StaticOptions(), OfferedOnly: c.OfferedOnly(), Gaps: c.Gaps}
 	if c.Limits != nil {
@@ -383,6 +451,14 @@ func (e *Entries) Check(v Values) error {
 func (e *Entries) checkValues(v Values) error {
 	b := e.b
 	checked := false
+	if op := b.api.Operations["add"]; op != nil && len(op.Takes) > 0 {
+		now, later := b.later(v, op)
+		_, sent, err := b.encode(now, op)
+		if err == nil {
+			_, err = b.takes(op, sent)
+		}
+		return errors.Join(err, b.checkLater(later))
+	}
 	for _, name := range []string{"add", "set"} {
 		if op := b.api.Operations[name]; op != nil {
 			checked = true

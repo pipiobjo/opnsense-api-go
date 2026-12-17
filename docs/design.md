@@ -53,8 +53,11 @@ stable across all supported series.
 4. Take the write lock: by default one change or apply at a time per
    client (rule 12); with `Config.ParallelWrites` one writer per model.
    Waiting for the lock ends with the context.
-5. For `Set` of an entry: confirm the entry exists (rule 3).
-6. POST with the wrapper key; `result` maps the answer (`saved`,
+5. For `Set` of an entry: confirm the entry exists (rule 3), and `complete`
+   the change with what the operation wants every time (`needs`: the stored
+   value of other fields; `sends`).
+6. `request` puts id and object where the operation wants them (path, body,
+   one or two keys, joined fields), then POST; `result` maps the answer (`saved`,
    validation messages to `ErrValidation`, anything else to
    `ErrUnexpectedAnswer`).
 7. Mark the resource's apply endpoint pending. If the POST reached the
@@ -152,7 +155,8 @@ removed.
    costs a request and the firewall checks the same on write.
 6. **Answer shapes.** Option maps with keys `0..n` arrive as JSON lists;
    a model without fields as `[]`; apply success as `"status": "ok"` or
-   `"result": "ok"` (anything else is `ErrApply`); some deletes answer
+   `"result": "ok"`, or the values the data names (`done`); the switch and the
+   status of the service correct that answer in both directions (`service.go`); some deletes answer
    nothing (`result-not-returned` in the data), then the existence check
    (rule 3) decides. A search may return more rows than its total (26.1's
    `firewall/d_nat` adds two uncounted anti-lockout rules), but never

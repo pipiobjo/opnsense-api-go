@@ -75,6 +75,9 @@ type applyFailure struct {
 	Series []string `json:"series"`
 	Reason string   `json:"reason"`
 	Match  string   `json:"match"`
+	// NotRunning: the series where the activation answers "ok" and the service
+	// does not run (opnsense.ErrNotRunning).
+	NotRunning []string `json:"not_running"`
 }
 
 // applyFailures: the entries that apply to a series. A series no entry
@@ -108,7 +111,7 @@ func applyFailures(t *testing.T, series string) map[string]applyFailure {
 		t.Logf("apply-failures.json names no series %s: using the entries of %s", series, use)
 	}
 	for p, e := range list {
-		if slices.Contains(e.Series, use) {
+		if slices.Contains(e.Series, use) || slices.Contains(e.NotRunning, use) {
 			out[p] = e
 		}
 	}

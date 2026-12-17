@@ -112,6 +112,12 @@ compared at all and are refused).
 | A change was sent but its answer was lost, unreadable or HTTP 5xx | an error matching `ErrOutcomeUnknown` (the cause, e.g. `*HTTPError`, is kept); the change may be saved, so its apply endpoint is marked pending. After `Add` the ID is unknown: list the entries before adding again. A request that never reached the firewall is not this error |
 | One field of an object has an unexpected shape | the other fields are returned together with `*ErrDecode` (for `Rows` and `Find` keyed `"<id> <field>"`) |
 | An apply endpoint does not report ok, or the apply call fails | `*ErrApply` (`Err` holds the cause of a failed call); the change is saved but maybe not active, and the endpoint stays pending. With `AutoApply` the read-back comes first; both errors are returned |
+| The activation reported success and the service is switched on, but it does not run | activated once more (Monit on 25.7 and 26.1 starts at the second activation only), then `*ErrNotRunning`. Nothing stays pending; a service with nothing to do (WireGuard without an instance) can be in this state, so show it as a warning. `Config.ServiceWait` (10 s) is how long the client waits; negative: the answer alone decides |
+| An activation answers "failed" with the service switched off and not running | success: there was nothing left to stop |
+| An add would overwrite another entry with the same name (templates of the captive portal) | `*ErrExists`; nothing is sent |
+| `Add` on a list whose answer holds a value that is shown only once (API keys) | `*ErrIssued`; nothing is sent. `AddIssued` returns the entry's ID and these values, also together with an error, because the entry exists then |
+| Something else has to be set first (ZeroTier deletes a network only while its service is on, a Kea subnet takes only an interface the general settings name) | `*ErrRequires` says what; nothing is sent, and the client changes no settings on its own |
+| A write to the form of a tool (`Info.NotStored`: diagnostics, the setup assistant) | `*ErrNotStored`; the firewall would answer "saved" and store nothing |
 | Key or secret wrong / privilege missing | `ErrUnauthorized` / `ErrForbidden`; credentials never appear in errors or logs. Only a missing firmware privilege lets `New` continue with the core alone; any other failure to read the plugin list fails `New` |
 
 Detection resolves each installed package to the data that describes it:
@@ -270,7 +276,19 @@ between versions in `Conflicts` (for example os-frr's OSPF network `area`,
 a text field that became a relation), so the consumer decides instead of
 a silent pick.
 
-Entry IDs are usually UUIDs, but not always (`wan`, `bogons`, hashes).
+Values the firewall would lose without a word go with every change by
+themselves (a WireGuard peer leaves its instances when a change does not name
+them). `FieldInfo` says what else a consumer has to know about a field: `Input`
+(used while the entry is stored, as the subject of a certificate; write-only),
+`Numbered` (the firewall gives a number where none is given), `MayChange`,
+`AddOnly`, `Fixed`, `StoredIn` (the same value can be managed in another
+resource), and `Unconfirmed`: why no test ever wrote it and read it back.
+`Info.Unconfirmed(values)` names the given ones, for a warning. `NotDescribed()`
+lists what the installed packages have and the data does not describe.
+
+Entry IDs are usually UUIDs, but not always (`wan`, `bogons`, hashes). Lists
+whose entries belong to the firewall (`Info.Addable` is false: IDS rulesets,
+export presets) use its own key, such as a file name. Other
 IDs may contain letters, digits, `_`, `-` and `.`, not start with a dot;
 anything else is refused before a request is built.
 

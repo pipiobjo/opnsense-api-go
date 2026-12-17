@@ -82,7 +82,7 @@ func TestReadOnlyClientChangesNothing(t *testing.T) {
 					refusedOK(id+" Delete", e.Delete(ctx, list[0]))
 				}
 			}
-			_, err = e.Add(ctx, opnsense.Values{})
+			_, _, err = e.AddIssued(ctx, opnsense.Values{})
 			refusedOK(id+" Add", err)
 			refusedOK(id+" Apply", e.Apply(ctx))
 		} else if s, err := c.Settings(id); err == nil {

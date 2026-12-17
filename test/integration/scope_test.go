@@ -31,6 +31,10 @@ var needs = map[string][]string{
 	"TestSettingsSetAndRestore": {"os-frr"},
 	"TestRecordedBehaviour":     {"os-frr"},
 	"TestListFieldsKeepOrder":   {"opnsense"}, // a firewall alias and a Kea subnet
+	"TestPeerKeepsItsInstance":  {"opnsense"}, // forms_test.go: core lists, written once per series
+	"TestGroupKeepsItsRules":    {"opnsense"}, "TestVirtualIPStaysActive": {"opnsense"},
+	"TestRuleset": {"opnsense"}, "TestRulesetProperty": {"opnsense"}, "TestIssuedAPIKey": {"opnsense"}, "TestCertificate": {"opnsense"},
+	"TestServerExportPresets": {"opnsense"}, "TestPortalTemplate": {"opnsense"}, "TestServiceRuns": {"opnsense"},
 }
 
 // scope is the set of packages a run tests; nil: all of them.
@@ -147,7 +151,7 @@ func TestScope(t *testing.T) {
 		t.Errorf("no scope must test everything: %v %q", s, skipPattern(s))
 	}
 	frr := scopeFrom("os-frr, os-haproxy")
-	if got := skipPattern(frr, "TestMergedGroups"); got != "^(TestListFieldsKeepOrder|TestMergedGroups)$" {
+	if got := skipPattern(frr, "TestMergedGroups"); got != "^(TestCertificate|TestGroupKeepsItsRules|TestIssuedAPIKey|TestListFieldsKeepOrder|TestMergedGroups|TestPeerKeepsItsInstance|TestPortalTemplate|TestRuleset|TestRulesetProperty|TestServerExportPresets|TestServiceRuns|TestVirtualIPStaysActive)$" {
 		t.Errorf("scope os-frr: skip %q", got)
 	}
 	core := scopeFrom("opnsense,os-acme-client")

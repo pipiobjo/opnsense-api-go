@@ -134,7 +134,9 @@ func TestDetectionResolves(t *testing.T) {
 			t.Errorf("%s %s: %s (%s)", name, r.Version, r.Match, r.Warning)
 		}
 	}
-	if len(inst.Warnings) > 0 {
+	// a frozen series says that nobody tests it any more; that is no guess
+	warnings := slices.DeleteFunc(inst.Warnings, func(w string) bool { return inst.Resolved.Frozen && strings.Contains(w, "no longer tested") })
+	if len(warnings) > 0 {
 		t.Errorf("warnings on a release in the data: %v", inst.Warnings)
 	}
 }
@@ -148,6 +150,26 @@ func TestResourcesOnTheFirewall(t *testing.T) {
 	if len(list) == 0 {
 		t.Fatal("Resources() is empty")
 	}
+	doubts := 0
+	for _, in := range list {
+		all := opnsense.Values{}
+		for name := range in.Fields {
+			all[name] = nil
+		}
+		for name, why := range in.Unconfirmed(all) {
+			doubts++
+			if why == "" || in.Fields[name].Unconfirmed != why {
+				t.Errorf("%s %s: no reason why it is unconfirmed", in.ID, name)
+			}
+		}
+	}
+	missing := c.NotDescribed()
+	for what, why := range missing {
+		if why == "" {
+			t.Errorf("%s is not described, and no reason is given", what)
+		}
+	}
+	t.Logf("%d settings unconfirmed, %d things not described", doubts, len(missing))
 	schemas, err := opnsense.Schemas(c.Data())
 	if err != nil {
 		t.Fatal(err)
@@ -328,6 +350,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 		}
 	}
 	sc := currentScope()
+	defer prepare(ctx, t, c)()
 	for pkg, d := range c.Data().Docs {
 		if !sc.has(pkg) {
 			continue // another VM of a parallel run tests it
@@ -405,7 +428,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 					// ignored one
 					cands := flippable(cur, s.Fields())
 					if len(cands) == 0 {
-						t.Skip("no boolean or URL field to change and restore")
+						t.Skip("no boolean, URL or option field to change and restore")
 					}
 					var na *opnsense.ErrNotApplied
 					var val2 *opnsense.ErrValidation
@@ -436,7 +459,11 @@ func TestEveryVerifiedResource(t *testing.T) {
 						// Those fields get what the firewall offers, as a
 						// consumer would set them, and the change is sent
 						// again; they keep that value afterwards
-						if fill := offered(ctx, t, s, val2); fill != nil {
+						fill := sampled(v.Sample, val2)
+						if fill == nil {
+							fill = offered(ctx, t, s, val2)
+						}
+						if fill != nil {
 							fill[name] = other
 							sent = fill
 							err = s.Set(ctx, fill)
@@ -465,6 +492,11 @@ func TestEveryVerifiedResource(t *testing.T) {
 					if err := s.Check(sent); err != nil {
 						t.Errorf("Check refused values the firewall accepted: %v", err)
 					}
+					if f := s.Fields()[name]; f != nil && f.Required && val == "" {
+						// the model was not valid as it was: an empty required
+						// field cannot be written back, and the value stays
+						return
+					}
 					if err := s.Set(ctx, opnsense.Values{name: val}); errors.As(err, &na) {
 						tolerated += expectedDiffs(t, na, map[string]bool{name: true})
 					} else if err != nil {
@@ -473,6 +505,10 @@ func TestEveryVerifiedResource(t *testing.T) {
 				})
 				count(id, passed, skipped, !writable, wasRejected)
 			case "entries":
+				if ownEntries[id] != "" {
+					t.Logf("%s: written by %s", id, ownEntries[id])
+					continue
+				}
 				if v == nil || v.Write != capability.StatusOK || len(v.Sample) == 0 || hasReference(v.Sample) {
 					noSample++
 					continue
@@ -489,7 +525,9 @@ func TestEveryVerifiedResource(t *testing.T) {
 						chosen[g] = true
 					}
 					vals := sampleValues(v.Sample, e.Fields(), r.APIFor(res.Fragment).Operations["add"])
-					uid, err := e.Add(ctx, vals)
+					var uid string
+					back := meeting(ctx, t, c, func() error { uid, err = e.Add(ctx, vals); return err }, nil)
+					defer func() { back() }()
 					fields := e.Fields()
 					var val *opnsense.ErrValidation
 					if errors.As(err, &val) && refersToInstance(val, fields) {
@@ -499,22 +537,23 @@ func TestEveryVerifiedResource(t *testing.T) {
 						// does, and add once more
 						if repl := offered(ctx, t, e, val); repl != nil {
 							maps.Copy(vals, repl)
-							uid, err = e.Add(ctx, vals)
+							more := meeting(ctx, t, c, func() error { uid, err = e.Add(ctx, vals); return err }, nil)
+							defer more()
 						}
 					}
 					deleted := false
-					// locked entries (interface assignments) refuse deletion:
-					// unlock first, as the contract test does
-					unlock := func() {
-						if f := fields["lock"]; f != nil && f.Kind() == capability.KindBool {
-							_ = e.Set(ctx, uid, opnsense.Values{"lock": false})
-						}
+					// what has to be true before a delete, as the data says
+					remove := func() error {
+						var err error
+						undo := meeting(ctx, t, c, func() error { err = e.Delete(ctx, uid); return err },
+							func(field, value string) error { return e.Set(ctx, uid, opnsense.Values{field: value}) })
+						undo()
+						return err
 					}
 					if uid != "" {
 						defer func() {
 							if !deleted {
-								unlock()
-								if err := e.Delete(ctx, uid); err != nil {
+								if err := remove(); err != nil {
 									t.Errorf("delete: %v", err)
 								}
 							}
@@ -576,8 +615,7 @@ func TestEveryVerifiedResource(t *testing.T) {
 							t.Errorf("list does not contain the new entry %s", uid)
 						}
 						rowsAgree(t, ctx, e, uid, vals)
-						unlock()
-						if err := e.Delete(ctx, uid); err != nil {
+						if err := remove(); err != nil {
 							t.Fatalf("delete: %v", err)
 						}
 						deleted = true
@@ -622,11 +660,18 @@ func TestEveryVerifiedResource(t *testing.T) {
 		for _, e := range unwrap(err) {
 			var he *opnsense.HTTPError
 			var ea *opnsense.ErrApply
+			var idle *opnsense.ErrNotRunning
 			var path, what string
 			switch {
 			case errors.As(e, &he) && he.Status == 500 && strings.Contains(he.Body, `"errorMessage"`):
 				// the service reports why it cannot run
 				path, what = he.Path, he.Body
+			case errors.As(e, &idle):
+				failed[idle.Endpoint] = true
+				if !slices.Contains(allowed[idle.Endpoint].NotRunning, inst.Resolved.Series) {
+					t.Errorf("apply: %v", e)
+				}
+				continue
 			case errors.As(e, &ea):
 				path, what = ea.Endpoint, ea.Answer
 			default:
@@ -659,6 +704,18 @@ func TestEveryVerifiedResource(t *testing.T) {
 	})
 }
 
+// ownEntries: lists whose entries cannot be made from the sample alone, and the
+// test that writes each: they belong to the firewall (nothing can be added), or
+// need a ZIP file or a user.
+var ownEntries = map[string]string{
+	"ids/settings#files.file":                   "TestRuleset",
+	"ids/settings#fileTags.tag":                 "TestRulesetProperty",
+	"openvpn/export#servers.server":             "TestServerExportPresets",
+	"auth/user_api_key#apikey":                  "TestIssuedAPIKey",
+	"captiveportal/template#templates.template": "TestPortalTemplate",
+	"captiveportal/service#templates.template":  "TestPortalTemplate",
+}
+
 // rowsAgree: the new entry is in Rows with the values Get returns, for
 // every field both show, and Find with the values Add sent that the rows
 // show (as Get returns them) finds it.
@@ -680,7 +737,7 @@ func rowsAgree(t *testing.T, ctx context.Context, e *opnsense.Entries, uid strin
 		return
 	}
 	for name, rv := range rows[i].Values {
-		if gv, ok := got[name]; ok && !reflect.DeepEqual(rv, gv) {
+		if gv, ok := got[name]; ok && !reflect.DeepEqual(rv, gv) && !sameSet(e.Fields()[name], rv, gv) {
 			t.Errorf("rows: %s is %#v, get says %#v", name, rv, gv)
 		}
 	}
@@ -697,6 +754,14 @@ func rowsAgree(t *testing.T, ctx context.Context, e *opnsense.Entries, uid strin
 	} else if !slices.ContainsFunc(found, func(r opnsense.Row) bool { return r.ID == uid }) {
 		t.Errorf("find by %v does not return the new entry", keys(match))
 	}
+}
+
+// sameSet: two values of a list whose order the firewall does not keep have the same
+// elements.
+func sameSet(f *capability.Field, a, b any) bool {
+	x, ok1 := a.([]string)
+	y, ok2 := b.([]string)
+	return f != nil && !f.Ordered() && ok1 && ok2 && slices.Equal(slices.Sorted(slices.Values(x)), slices.Sorted(slices.Values(y)))
 }
 
 // goneStaysGone: after a delete the entry reads as not found, and a set
@@ -766,6 +831,120 @@ func refersToInstance(v *opnsense.ErrValidation, fields map[string]*capability.F
 	return true
 }
 
+// fixture names what prepare makes.
+const fixture = "integration-fixture"
+
+// prepare makes what some samples need on the firewall and a fresh VM does not
+// have: a CA and a certificate it signed (OpenVPN, RadSec). Nothing else: what an
+// operation needs first is in the data (meeting). It returns what takes it back.
+func prepare(ctx context.Context, t *testing.T, c *opnsense.Client) func() {
+	t.Helper()
+	var undo []func() error
+	add := func(id string, v opnsense.Values) opnsense.Values {
+		e, err := c.Entries(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		uid, err := e.Add(ctx, v)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		undo = append(undo, func() error { return e.Delete(ctx, uid) })
+		got, err := e.Get(ctx, uid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	who := opnsense.Values{"action": "internal", "descr": fixture, "commonname": fixture, "key_type": "2048", "digest": "sha256", "lifetime": int64(30), "country": "NL"}
+	ca := add("trust/ca#ca", who)
+	cert := maps.Clone(who)
+	cert["cert_type"], cert["caref"], cert["private_key_location"] = "server_cert", ca["refid"], "firewall"
+	add("trust/cert#cert", cert)
+	return func() {
+		for _, f := range slices.Backward(undo) {
+			if err := f(); err != nil {
+				t.Errorf("taking back what the test prepared: %v", err)
+			}
+		}
+	}
+}
+
+// meeting calls do and makes true what the client says has to be true first
+// (opnsense.ErrRequires), which is all this test knows about it; own writes a field
+// of the entry itself. It returns what puts the settings back.
+func meeting(ctx context.Context, t *testing.T, c *opnsense.Client, do func() error, own func(field, value string) error) func() {
+	t.Helper()
+	var undo []func()
+	for range 3 {
+		var need *opnsense.ErrRequires
+		if !errors.As(do(), &need) {
+			break
+		}
+		t.Logf("%v", need)
+		if need.In == "" {
+			if own == nil {
+				break
+			}
+			if err := own(need.Field, need.Want); err != nil {
+				t.Errorf("%s: %v", need.Field, err)
+				break
+			}
+			continue
+		}
+		s, err := c.Settings(need.In)
+		if err != nil {
+			t.Error(err)
+			break
+		}
+		before, err := s.Get(ctx)
+		if err != nil {
+			t.Error(err)
+			break
+		}
+		var v any = need.Want
+		if need.Listed {
+			have, _ := before[need.Field].([]string)
+			v = append(slices.Clone(have), need.Want)
+		}
+		if err := s.Set(ctx, opnsense.Values{need.Field: v}); err != nil {
+			t.Errorf("%s %s: %v", need.In, need.Field, err)
+			break
+		}
+		undo = append(undo, func() {
+			if err := s.Set(ctx, opnsense.Values{need.Field: before[need.Field]}); err != nil {
+				t.Errorf("putting %s %s back: %v", need.In, need.Field, err)
+			}
+		})
+	}
+	return func() {
+		for _, f := range slices.Backward(undo) {
+			f()
+		}
+	}
+}
+
+// sampled: the values the contract test wrote for the rejected fields, empty ones
+// too; a rejected field it did not write needs none once the others have theirs.
+// nil when it has a value for none of them.
+func sampled(sample map[string]any, v *opnsense.ErrValidation) opnsense.Values {
+	out := opnsense.Values{}
+	for name := range v.Fields {
+		var cur any = sample
+		for _, p := range strings.Split(name, ".") {
+			m, _ := cur.(map[string]any)
+			cur = m[p]
+		}
+		if s, ok := cur.(string); ok {
+			out[name] = s
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // offered: for each rejected field, an option this firewall offers for it
 // (OfferedOptions): the field's default when offered, else the first; nil
 // when one of them offers nothing (not an option field, or no object of
@@ -782,6 +961,11 @@ func offered(ctx context.Context, t *testing.T, r interface {
 			return nil
 		}
 		pick := opts[0]
+		for _, o := range opts {
+			if strings.Contains(o.Label, fixture) {
+				pick = o // made for this test (prepare), signed by a CA
+			}
+		}
 		if f := r.Fields()[name]; f != nil {
 			for _, o := range opts {
 				if f.Default != nil && o.Value == *f.Default {
@@ -935,6 +1119,19 @@ func flippable(cur opnsense.Values, fields map[string]*capability.Field) []flip 
 			}
 		}
 	}
+	// a settings model that is one choice (the mode of outbound NAT)
+	for _, n := range names {
+		f := fields[n]
+		if f.ServerSet || f.Volatile || len(f.Options) == 0 || f.ReadShape != "select" || f.Kind() == capability.KindList || len(bools)+len(urls) > 0 {
+			continue
+		}
+		for _, o := range f.Options {
+			if v, _ := cur[n].(string); v != "" && o.Value != v && o.Value != "" {
+				urls = append(urls, flip{n, v, o.Value})
+				break
+			}
+		}
+	}
 	return append(bools, urls...)
 }
 
@@ -1018,6 +1215,17 @@ func sampleValues(sample map[string]any, fields map[string]*capability.Field, ad
 			}
 			s, ok := x.(string)
 			f := fields[name]
+			if l, isList := x.([]any); isList && f != nil && f.Rows != nil {
+				rows := make([]map[string]string, len(l))
+				for i, o := range l {
+					rows[i] = map[string]string{}
+					for k, m := range o.(map[string]any) {
+						rows[i][k], _ = m.(string)
+					}
+				}
+				out[name] = rows
+				continue
+			}
 			if ok && f != nil && f.WriteOnly {
 				// the firewall never returns a write-only value (a
 				// password), so the sample cannot hold it: send a value of
@@ -1025,11 +1233,13 @@ func sampleValues(sample map[string]any, fields map[string]*capability.Field, ad
 				out[name] = "Integration1pw"
 				continue
 			}
-			if !ok || s == "" || f == nil || f.ServerSet {
+			if !ok || s == "" || f == nil || f.ServerSet || f.Unmanaged() {
 				continue
 			}
-			if _, overwritten := add.Overwrites(name); overwritten {
-				continue
+			if add != nil {
+				if _, overwritten := add.Overwrites(name); overwritten {
+					continue
+				}
 			}
 			out[name] = s
 		}
@@ -1042,6 +1252,13 @@ func sampleValues(sample map[string]any, fields map[string]*capability.Field, ad
 // test instance that does not exist here.
 func hasReference(sample map[string]any) bool {
 	for _, x := range sample {
+		if rows, ok := x.([]any); ok {
+			for _, o := range rows {
+				if m, ok := o.(map[string]any); ok && hasReference(m) {
+					return true
+				}
+			}
+		}
 		s, _ := x.(string)
 		for _, part := range strings.Split(s, ",") {
 			if len(part) == 36 && strings.Count(part, "-") == 4 {

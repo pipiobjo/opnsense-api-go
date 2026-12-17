@@ -14,24 +14,10 @@
     "reason": "os-OPNProxy: the ACL apply answers \"Error (1)\" on the isolated VM (no upstream, no proxy started); seen in every run since 2026-11-16",
     "match": "status:Error (1)"
   },
-  "/api/ipsec/service/reconfigure": {
-    "series": ["26.7"],
-    "reason": "\"Service ipsec failed to stop\": strongSwan is not running on the VM (no tunnels); 26.7 reports the stop failure, older series do not",
-    "match": "Service \"ipsec\" failed to stop"
-  },
-  "/api/nginx/service/reconfigure": {
-    "series": ["26.7"],
-    "reason": "\"Service nginx failed to stop\": nginx is not running on the VM; 26.7 reports the stop failure",
-    "match": "Service \"nginx\" failed to stop"
-  },
-  "/api/openconnect/service/reconfigure": {
-    "series": ["26.7"],
-    "reason": "\"Service openconnect failed to stop\": no VPN server to connect to; 26.7 reports the stop failure",
-    "match": "Service \"openconnect\" failed to stop"
-  },
   "/api/qemuguestagent/service/reconfigure": {
     "series": ["26.7"],
-    "reason": "\"Service qemuguestagent failed to start\": the test VM has no guest-agent channel",
+    "not_running": ["25.7", "26.1"],
+    "reason": "\"Service qemuguestagent failed to start\": the test VM has no guest-agent channel; 25.7 and 26.1 answer ok all the same, and the service does not run",
     "match": "Service \"qemuguestagent\" failed to start"
   }
 }

@@ -7,7 +7,10 @@
 # runner (opnsense-api-spec tools/parallel.sh, in a checkout next to this
 # one or in OPNSENSE_SPEC_DIR); this script gives it the test and the merge:
 #
-#   tools/parallel.sh [--first-slot N] [--auto N] [--out DIR]
+#   tools/parallel.sh [--first-slot N] [--auto N] [--out DIR] [--data DIR]
+#
+# --data DIR: unpublished capability data (opnsense-api-spec capabilities -out
+# DIR) instead of the pin, with every series in it, frozen ones too.
 #
 # Releases: the newest verified release of each tested (not frozen) series in the pinned
 # capability data (tools/ci/catalog.sh, as ci.yml). Groups:
@@ -56,11 +59,12 @@ case "${1:-}" in
     exit "$rc" ;;
 esac
 
-ARGS=()
+ARGS=() DATA=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --first-slot|--auto|--out) ARGS+=("$1" "${2:?$1 needs a value}"); shift ;;
-    *) sed -n '4,22p' "$0"; exit 2 ;;
+    --data) DATA=$(realpath "${2:?--data needs a directory}"); shift ;;
+    *) sed -n '4,25p' "$0"; exit 2 ;;
   esac
   shift
 done
@@ -68,7 +72,13 @@ done
 cd "$HERE"
 mkdir -p .cache
 export CATALOG="$HERE/.cache/catalog"
-matrix=$(tools/ci/catalog.sh "$CATALOG" | tail -n 1 | jq -c '[.[] | select(.frozen | not)]') # not frozen (spec ADR 0026)
+if [ -n "$DATA" ]; then
+  export CATALOG="$DATA"
+  matrix=$(jq -c '[.releases[] | select(. as $r | any(.compositions[]; .id == $r.current and .verified != null))]
+    | group_by(.series) | map(max_by(.release | split(".") | map(tonumber? // 0)) | {series, release})' "$CATALOG/catalog.json")
+else
+  matrix=$(tools/ci/catalog.sh "$CATALOG" | tail -n 1 | jq -c '[.[] | select(.frozen | not)]') # not frozen (spec ADR 0026)
+fi
 exec "$SPEC_DIR/tools/parallel.sh" --matrix "$matrix" --groups "$HERE/test/integration/groups.json" \
   --state "$HERE/.cache/parallel" --first-slot 50 --out "$HERE/.cache/parallel/$(date +%Y%m%d-%H%M%S)" "${ARGS[@]}" \
   --test "'$HERE/tools/parallel.sh' group" --merge "'$HERE/tools/parallel.sh' merge"

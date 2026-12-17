@@ -17,7 +17,6 @@ import (
 	"io"
 	"io/fs"
 	"path"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -107,6 +106,9 @@ type Doc struct {
 	Select    map[string]map[string]string `json:"select"` // framework -> version -> fragment
 	Resources map[string]*Resource         `json:"resources"`
 	Actions   map[string][]*Action         `json:"actions,omitempty"`
+	// Missing: per fragment, what the package has and no resource describes
+	// (a list, settings, a call of a web page), with the reason.
+	Missing map[string]map[string]string `json:"missing,omitempty"`
 }
 
 // FragmentInfo says where a fragment was seen.
@@ -142,10 +144,25 @@ type API struct {
 	// after Apply in this order (the data's ADR 0024)
 	ApplyMore  []string              `json:"apply_more,omitempty"`
 	Operations map[string]*Operation `json:"operations"`
+	// NotStored: the form of a tool or an assistant (auth/priv, the setup
+	// assistant, diagnostics). OPNsense keeps it in memory only: a set
+	// changes no configuration, also when it answers "saved".
+	NotStored bool `json:"not_stored,omitempty"`
 	// Gaps of the stored data as a whole; "custom-save": the model saves
 	// through its own code, or the entries are converted on the way, so
 	// values may be changed or dropped depending on other fields.
 	Gaps []string `json:"gaps,omitempty"`
+}
+
+// Keyed is the field that names the entries of a list that belongs to the
+// firewall (Operation.Key), "" for a list whose entries have a UUID.
+func (a *API) Keyed() string {
+	for _, op := range a.Operations {
+		if op != nil && op.Key != "" {
+			return op.Key
+		}
+	}
+	return ""
 }
 
 // CustomSave reports whether the firewall stores this resource through
@@ -166,6 +183,7 @@ const (
 	GapOptionsDynamic    = "options-dynamic"     // the firewall decides the options at run time
 	GapInvalidDefault    = "invalid-default"     // the model's default is not a valid value (upstream error)
 	GapModelValidation   = "model-validation"    // the model checks the field together with other fields or entries
+	GapEmptyNotShown     = "empty-not-shown"     // an empty value reads as null or as a value from elsewhere
 )
 
 // HasGap reports whether the operation carries the gap code.
@@ -182,16 +200,130 @@ type Operation struct {
 	// it fills itself. Values sent for them are overwritten.
 	Forced   map[string]string `json:"forced,omitempty"`
 	Computed []string          `json:"computed,omitempty"`
+	// MayCompute: fields the endpoint fills under a condition only: a value is
+	// taken, and can read back changed. Sends: values every change must send
+	// unless the caller has others.
+	MayCompute []string          `json:"may_compute,omitempty"`
+	Sends      map[string]string `json:"sends,omitempty"`
 	// Transformed: writable fields stored in another form than sent (for
 	// example base64-encoded); they read back differently.
 	Transformed []string `json:"transformed,omitempty"`
 	// Adds: keys an item get answers with besides the model's fields, set
 	// by the action itself (IPsec connections: uuid, org_uuid); never
 	// stored, and Get leaves them out.
-	Adds   []string `json:"adds,omitempty"`
-	Source string   `json:"source"`
-	Gaps   []string `json:"gaps,omitempty"`
+	Adds []string `json:"adds,omitempty"`
+	// Answer: how the endpoint says that it stored the values, when it is
+	// not {"result": "saved"} (nil).
+	Answer *Answer `json:"answer,omitempty"`
+	// Section: a settings get shows, a set takes, only this section.
+	Section string `json:"section,omitempty"`
+	// Key: the entries are the firewall's own, named by this field instead
+	// of a UUID. Map: one object for the whole list, its keys are the values
+	// of Key; MapField: each key holds the value of this one field.
+	Key      string `json:"key,omitempty"`
+	Map      bool   `json:"map,omitempty"`
+	MapField string `json:"map_field,omitempty"`
+	// IDField: the key of the body that holds the UUID of an update (the path
+	// has none). Needs: fields every update must send. Replaces: an add with
+	// the value of this field another entry has updates that entry.
+	IDField  string   `json:"id_field,omitempty"`
+	Needs    []string `json:"needs,omitempty"`
+	Replaces string   `json:"replaces,omitempty"`
+	// Requires: what must be true before the operation is called.
+	Requires []Condition `json:"requires,omitempty"`
+	// Joins: fields that go and come as one value under a key of its own.
+	Joins []Join `json:"joins,omitempty"`
+	// Takes: the parameters of the path are the values of these fields, there
+	// is no body. Returns: fields of the new entry in the answer. Once:
+	// values only this answer holds (an API key's secret).
+	Takes   []string `json:"takes,omitempty"`
+	Returns []string `json:"returns,omitempty"`
+	Once    []string `json:"once,omitempty"`
+	Source  string   `json:"source"`
+	Gaps    []string `json:"gaps,omitempty"`
 }
+
+// Condition: without it the firewall refuses the operation. It is about the
+// settings Resource, or without one about the entry itself: Field has Value, or is
+// a list that holds the value the entry has in its field Holds.
+type Condition struct {
+	Resource string `json:"resource,omitempty"`
+	Field    string `json:"field"`
+	Value    string `json:"value,omitempty"`
+	Holds    string `json:"holds,omitempty"`
+	// Match: Resource is a list of entries ("#"): one of them has the value in
+	// Field, and in this field the same as the entry.
+	Match string `json:"match,omitempty"`
+}
+
+// Join: the endpoint takes and shows Fields as one value under Key, their values
+// in order joined by Separator (the address of a virtual IP, "192.0.2.10/24").
+type Join struct {
+	Key       string   `json:"key"`
+	Fields    []string `json:"fields"`
+	Separator string   `json:"separator"`
+}
+
+// Answer describes the answer of a write endpoint with its own code: the
+// key that holds the verdict, the value that says the values were stored,
+// and the one that says they were refused. An empty Saved: any other value
+// than Failed means stored (os-zerotier answers with the output of the
+// service it starts afterwards). An empty Failed: no value says that nothing
+// was stored (os-relayd).
+type Answer struct {
+	Key    string `json:"key"`
+	Saved  string `json:"saved,omitempty"`
+	Failed string `json:"failed,omitempty"`
+	// Error: no value decides but this key: an answer that has it (null too)
+	// says that nothing was stored, one with Key and without it that it was.
+	Error string `json:"error,omitempty"`
+}
+
+// NotFound is the answer for an entry that does not exist: never stored,
+// never deleted.
+const NotFound = "not found"
+
+// Judge reads the verdict of a write answer: stored, refused, or neither
+// (an answer the data does not know). A nil Answer is the base class's.
+func (a *Answer) Judge(resp map[string]any) (saved, refused bool) {
+	if a == nil {
+		a = &Answer{Key: "result", Saved: "saved", Failed: "failed"}
+	}
+	v, ok := resp[a.Key].(string)
+	if a.Error != "" {
+		if _, bad := resp[a.Error]; bad {
+			return false, true
+		}
+		return ok, false
+	}
+	switch {
+	case !ok, v == NotFound:
+		return false, false
+	case v == a.Failed && v != "":
+		return false, true
+	case a.Saved == "":
+		return true, false
+	}
+	return v == a.Saved, false
+}
+
+// MayChange reports whether the endpoint can store another value than sent.
+func (o *Operation) MayChange(field string) bool {
+	return o != nil && slices.Contains(o.MayCompute, field)
+}
+
+// Issues reports whether an add of some version answers with values nothing
+// shows again (Operation.Once: an API key's secret). The ids of such a list are
+// made from the credential and belong in no log or error text.
+func (r *Resource) Issues() bool {
+	return slices.ContainsFunc(r.API, func(a *API) bool {
+		return a != nil && a.Operations["add"] != nil && len(a.Operations["add"].Once) > 0
+	})
+}
+
+// Unmanaged reports whether a value for the field is refused: the firewall
+// works it out itself when it is read.
+func (f *Field) Unmanaged() bool { return f.Volatile && !f.Input }
 
 // Template reports whether the endpoint (an item get) answers without an
 // id with the template of a new entry: its id parameter is optional
@@ -232,27 +364,48 @@ type Field struct {
 	Multiple  bool   `json:"multiple,omitempty"`
 	Required  bool   `json:"required,omitempty"`
 	Volatile  bool   `json:"volatile,omitempty"`
+	// StoredIn: the value is kept elsewhere, where another resource can have
+	// it too. Input: volatile, but used while the entry is stored (the data a
+	// certificate is issued with): sent, never compared.
+	StoredIn string `json:"stored_in,omitempty"`
+	Input    bool   `json:"input,omitempty"`
 	// List: the value is a list of elements joined by List.Separator
 	// (multiple option fields, AsList set fields, alias content); nil for
 	// a single value.
 	List *List `json:"list,omitempty"`
 	// ServerSet: the firewall fills the field itself or discards a value
-	// sent (unique ids, auto numbers, audit fields, legacy links);
+	// sent (unique ids, audit fields, legacy links);
 	// WriteOnly: get returns it empty (passwords; search may return the
 	// stored value from OPNsense 26.1.8 on); EmptyIgnored: writing "" does
 	// not clear it. All come from the data, so the client keeps no list of
 	// field types.
-	ServerSet    bool              `json:"server_set,omitempty"`
-	WriteOnly    bool              `json:"write_only,omitempty"`
-	EmptyIgnored bool              `json:"empty_ignored,omitempty"`
-	Default      *string           `json:"default,omitempty"`
-	Options      []Option          `json:"options,omitempty"`
-	Relations    []Relation        `json:"relations,omitempty"`
-	Constraints  map[string]string `json:"constraints,omitempty"`
+	ServerSet    bool `json:"server_set,omitempty"`
+	WriteOnly    bool `json:"write_only,omitempty"`
+	EmptyIgnored bool `json:"empty_ignored,omitempty"`
+	// EmptyFilled: for "" the firewall stores a value of its own, so a
+	// required field may be left empty (OpenVPN's vpnid).
+	EmptyFilled bool `json:"empty_filled,omitempty"`
+	// Numbered: an entry added without the field gets a number of its own (the
+	// order of firewall rules, WireGuard's instance); a number sent is stored.
+	Numbered bool `json:"numbered,omitempty"`
+	// Rows: with ReadShape "rows", the members of a list of objects.
+	Rows        *Rows             `json:"rows,omitempty"`
+	Default     *string           `json:"default,omitempty"`
+	Options     []Option          `json:"options,omitempty"`
+	Relations   []Relation        `json:"relations,omitempty"`
+	Constraints map[string]string `json:"constraints,omitempty"`
 	// Limits: what the field's own validators enforce beyond type and
 	// options, where the data can state it (nil: none known).
 	Limits *Limits  `json:"limits,omitempty"`
 	Gaps   []string `json:"gaps,omitempty"`
+}
+
+// Rows describes a field whose value is a JSON list of objects, kept by the
+// firewall as entries of the list Items (os-nginx). Every object needs every
+// member; a member is a plain string in both directions.
+type Rows struct {
+	Items  string            `json:"items"`
+	Fields map[string]*Field `json:"fields"`
 }
 
 // Limits are the rules a field's classes enforce on a non-empty value,
@@ -370,6 +523,37 @@ type Action struct {
 	Model   string   `json:"model,omitempty"`
 	Source  string   `json:"source"`
 	Gaps    []string `json:"gaps,omitempty"`
+	// Done: how an activation says that it did its work, where that is not "ok".
+	Done *Done `json:"done,omitempty"`
+	// Service: what an activation starts and stops.
+	Service *Service `json:"service,omitempty"`
+}
+
+// Done names the key of an activation's answer and every value that means
+// success ("no change" is one).
+type Done struct {
+	Key    string   `json:"key"`
+	Values []string `json:"done"`
+}
+
+// Judge reports whether the answer means success.
+func (d *Done) Judge(resp map[string]any) bool {
+	v, ok := resp[d.Key].(string)
+	return ok && slices.Contains(d.Values, v)
+}
+
+// Service is the service behind an activation. Status answers "running",
+// "stopped", "disabled" or "unknown". The switch is the field Enabled below
+// Wrapper in the answer of Get, or, where no settings field switches the
+// service (IPsec), Switch: POST with /1 or /0 behind it, read from Switched.
+type Service struct {
+	Status   string `json:"status"`
+	Get      string `json:"get,omitempty"`
+	Set      string `json:"set,omitempty"`
+	Wrapper  string `json:"wrapper,omitempty"`
+	Enabled  string `json:"enabled,omitempty"`
+	Switch   string `json:"switch,omitempty"`
+	Switched string `json:"switched,omitempty"`
 }
 
 // ResVerify is the contract test result of a resource in one fragment.
@@ -393,6 +577,16 @@ type ResVerify struct {
 	// ReturnedBySearch: write-only fields whose stored value the search
 	// answer contained in this run.
 	ReturnedBySearch []string `json:"returned_by_search,omitempty"`
+	// Unconfirmed: settings for which no value was written and read back, with
+	// the reason.
+	Unconfirmed map[string]string `json:"unconfirmed,omitempty"`
+	// Lacks: what the test VM does not have, which is why Write was skipped.
+	Lacks string `json:"lacks,omitempty"`
+	// Activation: the worst status of Apply and ApplyMore, "" when one was
+	// not called; ActivationSteps: "answered" (it reported success), "on" and
+	// "off" (the service followed its switch), "effect".
+	Activation      Status   `json:"activation,omitempty"`
+	ActivationSteps []string `json:"activation_steps,omitempty"`
 	// Probe: status of the field probes; Probes: per field, the values the
 	// firewall accepted and rejected, each written alone to an otherwise
 	// valid object (spec ADR 0017).
@@ -536,6 +730,13 @@ func (f *Field) Clone() *Field {
 		l.Unreviewed = slices.Clone(l.Unreviewed)
 		c.Limits = &l // the pointers inside are never written through
 	}
+	if f.Rows != nil {
+		r := Rows{Items: f.Rows.Items, Fields: make(map[string]*Field, len(f.Rows.Fields))}
+		for k, m := range f.Rows.Fields {
+			r.Fields[k] = m.Clone()
+		}
+		c.Rows = &r
+	}
 	if f.Constraints != nil {
 		c.Constraints = make(map[string]string, len(f.Constraints))
 		for k, v := range f.Constraints {
@@ -669,74 +870,6 @@ func (c *Catalog) series(name string) []coreRef {
 	return c.coresBy[name]
 }
 
-// opCommands lists, per operation the client sends, the commands its path
-// may end in (the command starts with one of them); acmeclient names its
-// set command "update". An operation name not listed is never sent.
-var opCommands = map[string][]string{
-	"search": {"search"}, "get": {"get"}, "add": {"add"},
-	"set": {"set", "update"}, "del": {"del"}, "toggle": {"toggle"},
-}
-
-var (
-	segment  = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
-	applyRe  = regexp.MustCompile(`^/api/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)/(reconfigure|apply)$`)
-	actionRe = regexp.MustCompile(`^/api/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)/([A-Za-z0-9_]+)$`)
-)
-
-// checkPaths holds the paths of a resource to the shape of an OPNsense MVC
-// resource, because the data decides which requests are sent with the
-// user's API key: every operation is /api/<module>/<controller>/<command>
-// with the module and controller of the resource's identifier and a
-// command that fits the operation, the apply endpoint is
-// /api/<module>/<controller>|service|<x>service/reconfigure|apply (a
-// service controller of the module, as maltrail's serverservice), and a
-// further action /api/<module>/service|<x>service/<command>. Data that
-// names any other path (for example /api/core/firmware/poweroff as an
-// "add") is refused as a whole.
-func checkPaths(id string, a *API) []error {
-	var errs []error
-	base, _, _ := strings.Cut(id, "#")
-	base, _, _ = strings.Cut(base, "@")
-	module, controller, _ := strings.Cut(base, "/")
-	if !segment.MatchString(module) || !segment.MatchString(controller) {
-		return []error{fmt.Errorf("identifier is not <module>/<controller>")}
-	}
-	prefix := "/api/" + module + "/" + controller + "/"
-	for op, o := range a.Operations {
-		if o == nil {
-			errs = append(errs, fmt.Errorf("operation %s is null", op))
-			continue
-		}
-		cmd, ok := strings.CutPrefix(o.Path, prefix)
-		if !ok || !segment.MatchString(cmd) {
-			errs = append(errs, fmt.Errorf("operation %s: path %q is not %s<command>", op, o.Path, prefix))
-			continue
-		}
-		if allowed, known := opCommands[op]; known && !slices.ContainsFunc(allowed, func(c string) bool {
-			return strings.HasPrefix(strings.ToLower(cmd), c)
-		}) {
-			errs = append(errs, fmt.Errorf("operation %s: command %q does not fit the operation", op, cmd))
-		}
-	}
-	service := func(c string) bool { return strings.HasSuffix(c, "service") }
-	if a.Apply != "" {
-		m := applyRe.FindStringSubmatch(a.Apply)
-		if m == nil || m[1] != module || (m[2] != controller && !service(m[2])) {
-			errs = append(errs, fmt.Errorf("apply endpoint %q is not /api/%s/%s|<x>service/reconfigure|apply", a.Apply, module, controller))
-		}
-	}
-	if len(a.ApplyMore) > 0 && a.Apply == "" {
-		errs = append(errs, fmt.Errorf("further apply actions without an apply endpoint"))
-	}
-	for _, p := range a.ApplyMore {
-		m := actionRe.FindStringSubmatch(p)
-		if m == nil || m[1] != module || !service(m[2]) {
-			errs = append(errs, fmt.Errorf("further apply action %q is not /api/%s/<x>service/<command>", p, module))
-		}
-	}
-	return errs
-}
-
 // Check verifies the structure and the references inside the set, so that
 // nothing later has to guard against missing parts: a catalog and a core
 // document exist; every selection, resource and variant names known
@@ -765,6 +898,17 @@ func (s *Set) Check() error {
 			for v, h := range byVersion {
 				if _, ok := d.Fragments[h]; !ok {
 					add("%s: select[%s][%s] names unknown fragment %s", name, fw, v, h)
+				}
+			}
+		}
+		for p, variants := range d.Actions {
+			for i, a := range variants {
+				if a == nil {
+					add("%s: null variant %d of action %s", name, i, p)
+				} else if a.Service != nil {
+					if err := checkService(p, a.Service); err != nil {
+						add("%s: action %s: %v", name, p, err)
+					}
 				}
 			}
 		}

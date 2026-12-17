@@ -797,3 +797,92 @@ func TestFakeHTTP(t *testing.T) {
 func insecure() *http.Client {
 	return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} // #nosec G402 -- local test server
 }
+
+// TestWriteAnswers: an endpoint that does not answer {"result": "saved"}
+// is understood as the data describes it, a refusal included; without the
+// description the same answer is not taken for success.
+func TestWriteAnswers(t *testing.T) {
+	const settings = "quagga/ospfsettings"
+	ctx := context.Background()
+	for name, a := range map[string]*capability.Answer{
+		"another key (core/firmware)":           {Key: "status", Saved: "ok", Failed: "failure"},
+		"anything but failed (os-zerotier)":     {Key: "result", Failed: "failed"},
+		"the base class's answer, no statement": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, api := range data.Docs["os-frr"].Resources[settings].API {
+				api.Operations["set"].Answer = a
+			}
+			_, c := setup(t, opnsensetest.Config{Data: data})
+			s, err := c.Settings(settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Set(ctx, opnsense.Values{"enabled": true}); err != nil {
+				t.Errorf("stored: %v", err)
+			}
+		})
+	}
+	a := &capability.Answer{Key: "status", Saved: "ok", Failed: "failure"}
+	open := &capability.Answer{Key: "result", Failed: "failed"}
+	for _, tc := range []struct {
+		a              *capability.Answer
+		resp           map[string]any
+		saved, refused bool
+	}{
+		{a, map[string]any{"status": "ok"}, true, false},
+		{a, map[string]any{"status": "failure", "status_msg": []any{"x"}}, false, true},
+		{a, map[string]any{"result": "saved"}, false, false},
+		{a, map[string]any{"status": "unknown"}, false, false},
+		{open, map[string]any{"result": "OK"}, true, false},
+		{open, map[string]any{"result": "failed"}, false, true},
+		{open, map[string]any{}, false, false},
+		{nil, map[string]any{"result": "saved"}, true, false},
+		{nil, map[string]any{"status": "ok"}, false, false},
+	} {
+		if s, r := tc.a.Judge(tc.resp); s != tc.saved || r != tc.refused {
+			t.Errorf("%+v %v: saved %v refused %v", tc.a, tc.resp, s, r)
+		}
+	}
+}
+
+// TestEmptyFilled: a required field the firewall fills (empty_filled) may
+// be left out or empty; what it chose is read back, and Info does not call
+// the field required.
+func TestEmptyFilled(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range data.Docs["os-frr"].Resources[neighbors].Fields["pollinterval"] {
+		f.Required, f.EmptyFilled = true, true
+	}
+	_, c := setup(t, opnsensetest.Config{Data: data})
+	e, _ := c.Entries(neighbors)
+	ctx := context.Background()
+	for _, v := range []opnsense.Values{{"address": "192.0.2.1"}, {"address": "192.0.2.2", "pollinterval": ""}} {
+		id, err := e.Add(ctx, v)
+		if err != nil {
+			t.Fatalf("%v: %v", v, err)
+		}
+		got, err := e.Get(ctx, id)
+		if err != nil || got["pollinterval"] == nil {
+			t.Errorf("%v: not filled: %v %v", v, got, err)
+		}
+	}
+	if f := e.Info().Fields["pollinterval"]; f.Required || !f.EmptyFilled {
+		t.Errorf("info: %+v", f)
+	}
+
+	// a firewall that leaves it empty
+	_, c = setup(t, opnsensetest.Config{Data: data, Drop: func(_, field string) bool { return field == "pollinterval" }})
+	e, _ = c.Entries(neighbors)
+	var na *opnsense.ErrNotApplied
+	if _, err := e.Add(ctx, opnsense.Values{"address": "192.0.2.3", "pollinterval": ""}); !errors.As(err, &na) || na.Diffs[0].Cause != opnsense.CauseNotFilled {
+		t.Errorf("left empty: %v", err)
+	}
+}

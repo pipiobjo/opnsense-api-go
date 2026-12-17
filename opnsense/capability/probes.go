@@ -46,6 +46,9 @@ func (s *Set) ReplayProbes() ProbeReplay {
 				for _, name := range slices.Sorted(maps.Keys(v.Probes)) {
 					vd := v.Probes[name]
 					f := r.FieldFor(name, hash)
+					if f == nil {
+						f = r.member(name, hash)
+					}
 					n := len(vd.Accepted) + len(vd.Rejected)
 					if f == nil {
 						out.Skipped += n

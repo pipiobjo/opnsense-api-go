@@ -25,6 +25,7 @@
 package opnsensetest
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -85,20 +86,28 @@ type Config struct {
 	// without doing anything: a write the firewall refused (a validation
 	// the data does not describe). Called for each request.
 	Refuse func(method, path string) bool
+	// Starts, if set, says whether the nth activation with the switch on starts
+	// the service behind it; default: always. The answer is "ok" either way, as
+	// on 25.7 and 26.1.
+	Starts func(path string, n int) bool
 }
 
 // Firewall is a running fake.
 type Firewall struct {
-	t      testing.TB
-	srv    *httptest.Server
-	cfg    Config
-	mu     sync.Mutex
-	routes []route
-	res    map[string]*store // resource id -> data
-	next   int
-	stamp  int // writes so far: the value of computed fields
-	calls  []string
-	apply  map[string]int
+	t        testing.TB
+	srv      *httptest.Server
+	cfg      Config
+	mu       sync.Mutex
+	routes   []route
+	res      map[string]*store // resource id -> data
+	next     int
+	stamp    int // writes so far: the value of computed fields
+	filled   int // values made up for fields left empty (the data's empty_filled)
+	calls    []string
+	requests []Request
+	services map[string]*service // by activation
+	actions  map[string]*capability.Action
+	apply    map[string]int
 }
 
 // store holds one resource's data: values as wire strings by field path.
@@ -111,6 +120,7 @@ type store struct {
 	settings map[string]string
 	entries  map[string]map[string]string
 	order    []string // entry ids in creation order
+	key      string   // the field that names the entries (Operation.Key)
 }
 
 type route struct {
@@ -128,6 +138,30 @@ type route struct {
 	// noID: this add answers without the new entry's uuid (the data's gap
 	// id-not-returned), as OPNsense's hand-written adds do
 	noID bool
+	// answer: how this write says that it stored (nil: "saved")
+	answer *capability.Answer
+}
+
+// saved and refused are this write's answers, as the data describes them.
+func (r route) saved() map[string]any {
+	a := r.answer
+	if a == nil {
+		return map[string]any{"result": "saved"}
+	}
+	if a.Saved == "" {
+		return map[string]any{a.Key: "OK"} // the output of a service, which the data does not fix
+	}
+	return map[string]any{a.Key: a.Saved}
+}
+
+func (r route) refused(bad map[string]string) map[string]any {
+	if r.answer == nil {
+		return map[string]any{"result": "failed", "validations": bad}
+	}
+	if r.answer.Error != "" {
+		return map[string]any{r.answer.Error: fmt.Sprint(bad)}
+	}
+	return map[string]any{r.answer.Key: r.answer.Failed, "validations": bad}
 }
 
 // New starts a fake with the resources of the given versions and stops it
@@ -150,12 +184,22 @@ func New(t testing.TB, cfg Config) *Firewall {
 	if err != nil {
 		t.Fatalf("opnsensetest: %v", err)
 	}
-	f := &Firewall{t: t, cfg: cfg, res: map[string]*store{}, apply: map[string]int{}}
+	f := &Firewall{t: t, cfg: cfg, res: map[string]*store{}, apply: map[string]int{}, services: map[string]*service{}, actions: map[string]*capability.Action{}}
 	lists := map[string]*store{} // model class and item path -> the store families share
 	for pkg, r := range rs.Packages {
 		doc := cfg.Data.Docs[pkg]
 		if doc == nil || r.Fragment == "" {
 			continue
+		}
+		for p, variants := range doc.Actions {
+			for _, a := range variants {
+				if (capability.In{Hashes: a.In}).Has(r.Fragment) {
+					f.actions[p] = a
+					if a.Service != nil {
+						f.services[p] = &service{Service: a.Service}
+					}
+				}
+			}
 		}
 		for id, res := range doc.Resources {
 			if !res.Available(r.Fragment) {
@@ -191,8 +235,9 @@ func New(t testing.TB, cfg Config) *Firewall {
 				filter = add.Forced
 			}
 			for name, op := range api.Operations {
+				st.key = cmp.Or(st.key, op.Key)
 				for _, m := range op.Methods {
-					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0, st: st, op: name, forced: op.Forced, computed: op.Computed, noID: op.HasGap(capability.GapIDNotReturned)}
+					rt := route{method: strings.ToUpper(m), path: op.Path, prefix: len(op.Params) > 0 || len(op.Takes) > 0, st: st, op: name, forced: op.Forced, computed: op.Computed, noID: op.HasGap(capability.GapIDNotReturned), answer: op.Answer}
 					if name == "search" {
 						rt.filter = filter
 					}
@@ -290,7 +335,7 @@ func (f *Firewall) Entries(resource string) map[string]map[string]string {
 	}
 	out := map[string]map[string]string{}
 	for id, e := range st.entries {
-		out[id] = maps(e)
+		out[id] = cloneMap(e)
 	}
 	return out
 }
@@ -300,7 +345,7 @@ func (f *Firewall) Settings(resource string) map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if st := f.res[resource]; st != nil {
-		return maps(st.settings)
+		return cloneMap(st.settings)
 	}
 	return nil
 }
@@ -334,7 +379,7 @@ func (f *Firewall) Remove(resource, id string) {
 	}
 }
 
-func maps(m map[string]string) map[string]string {
+func cloneMap(m map[string]string) map[string]string {
 	out := make(map[string]string, len(m))
 	for k, v := range m {
 		out[k] = v
@@ -379,6 +424,7 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	f.requests = append(f.requests, Request{r.Method, r.URL.Path, body})
 	reply := func(v any) { _ = json.NewEncoder(w).Encode(v) }
 	p := r.URL.Path
 	switch p {
@@ -418,6 +464,10 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 		reply(out)
 		return
 	}
+	if out, ok := f.serveService(r); ok {
+		reply(out)
+		return
+	}
 	for _, st := range f.res {
 		if (st.api.Apply == p || slices.Contains(st.api.ApplyMore, p)) && r.Method == http.MethodPost {
 			if f.cfg.FailApply != nil && f.cfg.FailApply(p) {
@@ -425,7 +475,8 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			f.apply[p]++
-			reply(map[string]any{"status": "ok"})
+			f.activate(p)
+			reply(f.activated(p))
 			return
 		}
 	}
@@ -435,13 +486,22 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 
 func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 	st := rt.st
+	if add, set := st.api.Operations["add"], st.api.Operations["set"]; (rt.op == "add" || rt.op == "set") && add != nil && set != nil && add.Path == set.Path && st.settings == nil {
+		// one endpoint for both: it is an update when the request names an entry
+		id, _ := body[set.IDField].(string)
+		rt.op = map[bool]string{true: "add", false: "set"}[arg == "" && id == ""]
+		rt.noID = st.api.Operations[rt.op].HasGap(capability.GapIDNotReturned)
+	}
 	op := st.api.Operations[rt.op]
 	wrapper := op.Wrapper
 	if wrapper == "" {
 		wrapper = st.api.Wrapper
 	}
 	wrap := func(obj map[string]any) any {
-		out := map[string]any{wrapper: obj}
+		out := joined(op, obj)
+		if wrapper != "" {
+			out = map[string]any{wrapper: obj}
+		}
 		if op.Outer != "" {
 			return map[string]any{op.Outer: out}
 		}
@@ -461,6 +521,13 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 		}
 		return wrap(f.render(st, e))
 	case "search":
+		if op.Map {
+			all := st.searchMap(op)
+			if op.Wrapper != "" { // its own only
+				return map[string]any{op.Wrapper: all}
+			}
+			return all
+		}
 		rows := []map[string]any{}
 	entries:
 		for _, id := range st.order {
@@ -470,6 +537,9 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 				}
 			}
 			row := map[string]any{"uuid": id}
+			if st.key != "" {
+				row = map[string]any{}
+			}
 			for k, v := range st.entries[id] {
 				if !st.fields[k].WriteOnly {
 					row[k] = v
@@ -479,14 +549,29 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 		}
 		return map[string]any{"rows": rows, "rowCount": len(rows), "total": len(rows), "current": 1}
 	case "set", "add":
-		in, _ := body[wrapper].(map[string]any)
+		in := taken(op, object(op, wrapper, body))
+		switch {
+		case st.api.NotStored:
+			return rt.saved() // kept in memory only
+		case len(op.Takes) > 0:
+			return f.issue(st, op, arg)
+		case op.Map:
+			st.setMap(op, in)
+			return rt.saved()
+		case op.IDField != "":
+			arg, _ = in[op.IDField].(string)
+			in = mapsWithout(in, op.IDField)
+		}
+		if st.key != "" && st.entries[arg] == nil {
+			return map[string]any{"result": "failed"}
+		}
 		vals := map[string]string{}
 		flatten("", in, vals)
 		var target, before map[string]string
 		creating := rt.op == "add"
 		switch {
 		case st.settings != nil:
-			target, before = maps(st.settings), st.settings
+			target, before = cloneMap(st.settings), st.settings
 		case creating:
 			target = st.blank()
 		case st.entries[arg] == nil:
@@ -494,7 +579,7 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			target = st.blank()
 			creating = true
 		default:
-			target, before = maps(st.entries[arg]), st.entries[arg]
+			target, before = cloneMap(st.entries[arg]), st.entries[arg]
 		}
 		for k, v := range vals {
 			fl := st.fields[k]
@@ -510,11 +595,29 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			}
 			target[k] = v
 		}
+		for k, fl := range st.fields {
+			_, sent := vals[k]
+			if fl.EmptyFilled && target[k] == "" && (sent || creating) && (f.cfg.Drop == nil || !f.cfg.Drop(st.id, k)) {
+				f.filled++
+				target[k] = strconv.Itoa(f.filled)
+			}
+		}
+		if !creating {
+			for _, k := range op.Needs {
+				if _, sent := vals[k]; !sent && st.fields[k] != nil {
+					target[k] = "" // read from the request, so it is lost
+				}
+			}
+		}
 		for k, v := range rt.forced {
 			target[k] = v // the endpoint's own values win, as in OPNsense
 		}
 		f.stamp++
 		for _, k := range rt.computed {
+			if before != nil && st.res.Issues() {
+				target[k] = before[k] // a value sent is ignored
+				continue
+			}
 			// as a timestamp: another value on each write; free-form
 			// fields only, the value would not be a valid option or boolean
 			if fl := st.fields[k]; fl != nil && fl.ReadShape != "select" && fl.Type != "BooleanField" {
@@ -522,34 +625,39 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			}
 		}
 		if bad := f.validate(st, target, before, creating, wrapper); len(bad) > 0 {
-			return map[string]any{"result": "failed", "validations": bad}
+			return rt.refused(bad)
 		}
 		switch {
 		case st.settings != nil:
 			st.settings = target
-			return map[string]any{"result": "saved"}
+			return rt.saved()
 		case rt.op == "add":
 			f.next++
 			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", f.next)
 			st.entries[id] = target
 			st.order = append(st.order, id)
 			if rt.noID {
-				return map[string]any{"result": "saved"}
+				return rt.saved()
 			}
-			return map[string]any{"result": "saved", "uuid": id}
+			ans := rt.saved()
+			ans["uuid"] = id
+			return ans
 		default:
 			if st.entries[arg] == nil {
 				st.order = append(st.order, arg)
 			}
 			st.entries[arg] = target
-			return map[string]any{"result": "saved"}
+			return rt.saved()
 		}
 	case "del":
 		if st.entries[arg] == nil {
-			return map[string]any{"result": "not found"}
+			return map[string]any{"result": capability.NotFound}
 		}
 		delete(st.entries, arg)
 		st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == arg })
+		if rt.answer != nil {
+			return rt.saved()
+		}
 		return map[string]any{"result": "deleted"}
 	case "toggle":
 		id, enabled, _ := strings.Cut(arg, "/")
@@ -783,4 +891,14 @@ func flatten(prefix string, in map[string]any, out map[string]string) {
 			out[p] = fmt.Sprint(x)
 		}
 	}
+}
+
+func mapsWithout(m map[string]any, key string) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		if k != key {
+			out[k] = v
+		}
+	}
+	return out
 }

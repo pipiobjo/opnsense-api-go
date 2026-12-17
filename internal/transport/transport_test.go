@@ -190,12 +190,13 @@ func TestConfigChecks(t *testing.T) {
 }
 
 func TestCheckPath(t *testing.T) {
-	for _, p := range []string{"/api/core/firmware/info", "/api/quagga/ospfsettings/getNeighbor/00000000-0000-4000-8000-000000000001", "/api/a_b/c-d/e.f"} {
+	for _, p := range []string{"/api/core/firmware/info", "/api/quagga/ospfsettings/getNeighbor/00000000-0000-4000-8000-000000000001", "/api/a_b/c-d/e.f", "/api/a/my%20own.rules", "/api/a/a2V5==", "/api/a/%C3%A4"} {
 		if err := CheckPath(p); err != nil {
 			t.Errorf("%s: %v", p, err)
 		}
 	}
-	for _, p := range []string{"/api/", "/api/a//b", "/api/a/../b", "/api/a/./b", "/api/a/%2e%2e", "/api/a b", "/api/a?b=1", "/api/a#b", "/other/x", "api/x", "/api/a/ä"} {
+	for _, p := range []string{"/api/", "/api/a//b", "/api/a/../b", "/api/a/./b", "/api/a/%2e%2e", "/api/a b", "/api/a?b=1", "/api/a#b", "/other/x", "api/x", "/api/a/ä",
+		"/api/a/b%2Fc", "/api/a/b%5cc", "/api/a/%2e", "/api/a/b%00", "/api/a/b%0a", "/api/a/b%", "/api/a/%ff"} {
 		if err := CheckPath(p); err == nil {
 			t.Errorf("%q accepted", p)
 		}
@@ -311,7 +312,7 @@ func TestReadRetries(t *testing.T) {
 		t.Errorf("HTTP 500 must not be retried: %v after %d attempts", err, n.Load())
 	}
 	srv, n = busy(1, 503)
-	if err := newT(t, srv).Search(ctx, "/api/x/searchItem", &out); err != nil || n.Load() != 2 {
+	if err := newT(t, srv).Search(ctx, "/api/x/settings/searchItem", &out); err != nil || n.Load() != 2 {
 		t.Errorf("search after 503: %v after %d attempts", err, n.Load())
 	}
 	srv, n = busy(1, 503)
@@ -319,7 +320,7 @@ func TestReadRetries(t *testing.T) {
 		t.Errorf("POST must not be retried: %v after %d attempts", err, n.Load())
 	}
 	srv2, n2 := flaky(t)
-	if err := newT(t, srv2).Search(ctx, "/api/x/searchItem", &out); err != nil || n2.Load() != 2 {
+	if err := newT(t, srv2).Search(ctx, "/api/x/settings/searchItem", &out); err != nil || n2.Load() != 2 {
 		t.Errorf("search after a dropped connection: %v after %d attempts", err, n2.Load())
 	}
 	cctx, cancel := context.WithCancel(ctx)
@@ -398,5 +399,17 @@ func TestPostNeverSentIsRetried(t *testing.T) {
 	<-started
 	if err != nil || out["result"] != "saved" || n.Load() != 1 {
 		t.Errorf("POST while the server came up: %v %v, server saw it %d times, want once", out, err, n.Load())
+	}
+}
+
+// TestIsSearch: the command decides, not the list behind it (os-relayd).
+func TestIsSearch(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/api/relayd/settings/search/host": true, "/api/unbound/settings/searchHostOverride": true, "/api/auth/user/Search": true,
+		"/api/relayd/settings/set/search": false, "/api/search/settings/set": false, "/api/ids/settings/listRulesets": false, "/api/x/search": false,
+	} {
+		if IsSearch(p) != want {
+			t.Errorf("%s: %v", p, !want)
+		}
 	}
 }

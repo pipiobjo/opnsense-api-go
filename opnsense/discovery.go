@@ -29,8 +29,23 @@ func (c *Client) Resources() []Info {
 		if errors.As(err, &wk) {
 			b, err = c.bind(id, "settings")
 		}
-		if err == nil {
+		if err == nil && !b.api.NotStored {
 			out = append(out, b.info())
+		}
+	}
+	return out
+}
+
+// NotDescribed names what the installed packages have and the capability data
+// does not describe (a list, settings, a call of a web page), with the reason:
+// there is no resource for it. Keyed "<package>: <what>".
+func (c *Client) NotDescribed() map[string]string {
+	out := map[string]string{}
+	for pkg, d := range c.data.Docs {
+		if res := c.inst.Resolved.Packages[pkg]; res != nil {
+			for what, why := range d.Missing[res.Fragment] {
+				out[pkg+": "+what] = why
+			}
 		}
 	}
 	return out
@@ -91,6 +106,9 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 	for _, pkg := range pkgs {
 		d := data.Docs[pkg]
 		for id, r := range d.Resources {
+			if !slices.ContainsFunc(r.API, func(a *capability.API) bool { return !a.NotStored }) {
+				continue // the form of a tool, no setting
+			}
 			s := byID[id]
 			if s == nil {
 				s = &Schema{ID: id, Kind: r.Kind, Fields: map[string]FieldInfo{}}
