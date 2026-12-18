@@ -53,6 +53,21 @@ func newestCore(s *Set, series string) string {
 	return newest
 }
 
+// seenOn: the version of a package seen on a core (the highest, if several).
+func seenOn(t testing.TB, s *Set, core, pkg string) string {
+	t.Helper()
+	v := ""
+	for have := range s.Docs[pkg].Select[s.Catalog.Cores[core].Framework] {
+		if v == "" || CompareVersions(have, v) > 0 {
+			v = have
+		}
+	}
+	if v == "" {
+		t.Fatalf("%s not seen on core %s in the test data", pkg, core)
+	}
+	return v
+}
+
 // versionOf: the package versions of a fragment, for checks that only care
 // which version's data was chosen.
 func versionsOf(s *Set, pkg, frag string) string {
@@ -62,6 +77,8 @@ func versionsOf(s *Set, pkg, frag string) string {
 func TestResolveReal(t *testing.T) {
 	s := loadReal(t)
 	newest := newestCore(s, "26.7")
+	// the os-frr of the newest core: a refresh of the data moves it (2.1_1 on 26.7.11p3)
+	newestFrr := seenOn(t, s, newest, "os-frr")
 	exact := fragFor(t, s, "26.7.9_3", "os-frr", "2.1")
 	cases := []struct {
 		name       string
@@ -78,7 +95,7 @@ func TestResolveReal(t *testing.T) {
 		{"other hotfix revision of a known release", "26.7.9", "2.1", "26.7.9_3", MatchNearest, MatchExact, "2.1", exact, "", "same release, other hotfix revision"},
 		// OPNsense's patch hotfix (26.7.10p1, 2026-12-01) is the same release
 		{"patch hotfix of a known release", "26.7.9p1", "2.1", "26.7.9_3", MatchNearest, MatchExact, "2.1", exact, "", "same release, other hotfix revision"},
-		{"newer release of a known series", "26.7.99", "2.1", newest, MatchAssumed, MatchExact, "2.1", fragFor(t, s, newest, "os-frr", "2.1"), "assuming " + newest, ""},
+		{"newer release of a known series", "26.7.99", newestFrr, newest, MatchAssumed, MatchExact, newestFrr, fragFor(t, s, newest, "os-frr", newestFrr), "assuming " + newest, ""},
 		// seen only on other cores (same API everywhere): a note, not "exact"
 		{"same plugin version, other framework, same fragment", "26.7.9_3", "1.55", "26.7.9_3", MatchExact, MatchNearest, "1.55", "", "", "its API was the same on every core"},
 		// unknown: the nearest older known version's data

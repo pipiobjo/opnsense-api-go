@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/big"
 	"net"
@@ -240,8 +241,12 @@ func TestValuesNeverInErrorMessages(t *testing.T) {
 	_, err = s.Get(ctx)
 	note("decode", err)
 	// the firewall's validation quotes the rejected value (OPNsense's
-	// field validators do, e.g. AliasContentField)
-	_, err = n.Add(ctx, Values{"address": secret})
+	// field validators do, e.g. AliasContentField); answered by the firewall,
+	// for a value the client's own checks pass (the data may describe the
+	// field's format, and the client's own message never quotes the value)
+	f.addAnswer = map[string]any{"result": "failed", "validations": map[string]any{"neighbor.address": fmt.Sprintf("Entry %q is not a valid network segment or IP address.", secret)}}
+	_, err = n.Add(ctx, Values{"address": "192.0.2.13"})
+	f.addAnswer = nil
 	var val *ErrValidation
 	if !errors.As(err, &val) || !strings.Contains(val.Fields["address"], secret) {
 		t.Errorf("ErrValidation must keep the firewall's message in Fields: %v", err)

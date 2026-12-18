@@ -545,20 +545,44 @@ func TestFakeAllPlugins(t *testing.T) {
 }
 
 // TestInfoSample: the write test's sample reaches a consumer typed as Get
-// returns values, empty ones left out, and it is accepted on write.
+// returns values, empty ones left out, and it is accepted on write. The
+// prefix list's sample has a number (seqnumber), so the typing is exercised;
+// the expected values come from Get, not from a copy of the data.
 func TestInfoSample(t *testing.T) {
 	_, c := setup(t, opnsensetest.Config{})
-	e, _ := c.Entries(neighbors)
+	e, err := c.Entries("quagga/ospfsettings#prefixlists.prefixlist")
+	if err != nil {
+		t.Fatal(err)
+	}
 	in := e.Info()
-	if in.Verified == nil {
-		t.Fatal("no verification")
+	if in.Verified == nil || len(in.Verified.Sample) == 0 {
+		t.Fatal("no verification or no sample")
 	}
-	want := opnsense.Values{"address": "192.0.2.10", "description": "contracttest1", "enabled": true}
-	if !reflect.DeepEqual(in.Verified.Sample, want) {
-		t.Errorf("sample %#v, want %#v", in.Verified.Sample, want)
+	typed := 0
+	for name, v := range in.Verified.Sample {
+		if _, ok := v.(string); !ok {
+			typed++
+		}
+		if v == "" || v == nil {
+			t.Errorf("%s: an empty value is in the sample", name)
+		}
 	}
-	if _, err := e.Add(context.Background(), in.Verified.Sample); err != nil {
-		t.Errorf("the sample is not accepted: %v", err)
+	if typed == 0 {
+		t.Fatalf("sample %#v has only texts: the typing is not tried", in.Verified.Sample)
+	}
+	ctx := context.Background()
+	id, err := e.Add(ctx, in.Verified.Sample)
+	if err != nil {
+		t.Fatalf("the sample is not accepted: %v", err)
+	}
+	got, err := e.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range in.Verified.Sample {
+		if !reflect.DeepEqual(got[name], v) {
+			t.Errorf("%s: sample %#v (%T), Get %#v (%T)", name, v, v, got[name], got[name])
+		}
 	}
 }
 

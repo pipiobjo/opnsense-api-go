@@ -173,9 +173,9 @@ func (f *fakeFirewall) handle(w http.ResponseWriter, r *http.Request) {
 			reply(map[string]any{"errorMessage": fmt.Sprintf("Unexpected value %v", in["description"])})
 			return
 		}
-		if ip, _ := in["address"].(string); net.ParseIP(ip) == nil {
-			// as OPNsense's field validators: the message quotes the value
-			reply(map[string]any{"result": "failed", "validations": map[string]any{"neighbor.address": fmt.Sprintf("Entry %q is not a valid network segment or IP address.", ip)}})
+		if ip, _ := in["address"].(string); ip == "" {
+			// as OPNsense: a required field left empty
+			reply(map[string]any{"result": "failed", "validations": map[string]any{"neighbor.address": "A value is required."}})
 			return
 		}
 		f.next++

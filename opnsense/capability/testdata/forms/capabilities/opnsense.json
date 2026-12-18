@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "opnsense",
-  "generator": "0.39.0",
+  "generator": "0.40.0",
   "fragments": {
     "6b7e4aecc33eea85": {
       "versions": [
@@ -17,20 +17,20 @@
     },
     "869120d96a926019": {
       "versions": [
-        "26.7.11p2"
+        "26.7.11p3"
       ],
       "cores": [
-        "26.7.11p2"
+        "26.7.11p3"
       ],
       "releases": [
         "26.7.11"
       ],
-      "order": 36
+      "order": 35
     }
   },
   "select": {
     "21c193a53d484449": {
-      "26.7.11p2": "869120d96a926019"
+      "26.7.11p3": "869120d96a926019"
     },
     "4d647561bdab3694": {
       "26.1.11_10": "6b7e4aecc33eea85"
@@ -134,8 +134,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "skipped",
           "findings": [
@@ -145,9 +145,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "skipped",
           "findings": [
@@ -164,9 +164,7 @@
       ],
       "api": [
         {
-          "in": [
-            "869120d96a926019"
-          ],
+          "in": "*",
           "model": "OPNsense\\Auth\\ApiKey",
           "model_path": "apikey",
           "wrapper": "apikey",
@@ -314,9 +312,9 @@
       "verified": {
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -343,9 +341,7 @@
       ],
       "api": [
         {
-          "in": [
-            "869120d96a926019"
-          ],
+          "in": "*",
           "model": "OPNsense\\CaptivePortal\\CaptivePortal",
           "model_path": "templates.template",
           "apply": "/api/captiveportal/service/reconfigure",
@@ -421,9 +417,7 @@
       "fields": {
         "content": [
           {
-            "in": [
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -442,9 +436,7 @@
         ],
         "fileid": [
           {
-            "in": [
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -459,9 +451,7 @@
         ],
         "name": [
           {
-            "in": [
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -478,9 +468,9 @@
       "verified": {
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -622,8 +612,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -645,9 +635,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -732,10 +722,7 @@
         ],
         "general.AlertSaveLogs": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -839,10 +826,7 @@
         ],
         "general.defaultPacketSize": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -884,10 +868,7 @@
         ],
         "general.detect.toclient_groups": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -903,10 +884,7 @@
         ],
         "general.detect.toserver_groups": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -1114,10 +1092,7 @@
         ],
         "general.homenet": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "select",
@@ -1142,10 +1117,7 @@
         ],
         "general.interfaces": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "InterfaceField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -1253,8 +1225,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1277,9 +1249,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1385,8 +1357,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1406,9 +1378,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1584,8 +1556,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1605,9 +1577,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1760,10 +1732,7 @@
         ],
         "advbase": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -1781,10 +1750,7 @@
         ],
         "advskew": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -1818,10 +1784,7 @@
         ],
         "gateway": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "string",
@@ -1837,10 +1800,7 @@
         ],
         "interface": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "VipInterfaceField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -1855,10 +1815,7 @@
         ],
         "mode": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -1915,10 +1872,7 @@
         ],
         "password": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -1929,10 +1883,7 @@
         ],
         "peer": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "string",
@@ -1956,10 +1907,7 @@
         ],
         "peer6": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "string",
@@ -1983,10 +1931,7 @@
         ],
         "subnet": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "VipNetworkField",
             "base": "TextField",
             "read_shape": "string",
@@ -1998,10 +1943,7 @@
         ],
         "subnet_bits": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "VipNetworkField",
             "base": "TextField",
             "read_shape": "string",
@@ -2013,10 +1955,7 @@
         ],
         "vhid": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2050,8 +1989,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2087,9 +2026,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2132,10 +2071,7 @@
       ],
       "api": [
         {
-          "in": [
-            "6b7e4aecc33eea85",
-            "869120d96a926019"
-          ],
+          "in": "*",
           "model": "OPNsense\\IPsec\\Swanctl",
           "model_path": "Connections.Connection",
           "wrapper": "connection",
@@ -2250,10 +2186,7 @@
         ],
         "dpd_delay": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2269,10 +2202,7 @@
         ],
         "dpd_timeout": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2308,10 +2238,7 @@
         ],
         "keyingtries": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2327,10 +2254,7 @@
         ],
         "local_addrs": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IKEAddressField",
             "base": "BaseField",
             "read_shape": "select",
@@ -2345,10 +2269,7 @@
         ],
         "local_port": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -2388,10 +2309,7 @@
         ],
         "over_time": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2407,10 +2325,7 @@
         ],
         "pools": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "PoolsField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -2473,10 +2388,7 @@
         ],
         "reauth_time": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2492,10 +2404,7 @@
         ],
         "rekey_time": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -2511,10 +2420,7 @@
         ],
         "remote_addrs": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IKEAddressField",
             "base": "BaseField",
             "read_shape": "select",
@@ -2529,10 +2435,7 @@
         ],
         "remote_port": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -2678,8 +2581,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2701,9 +2604,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2821,10 +2724,7 @@
         ],
         "general.httpdEnabled": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "BooleanField",
             "base": "BooleanField",
             "read_shape": "string",
@@ -2860,10 +2760,7 @@
         ],
         "general.httpdPort": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -3094,10 +2991,7 @@
         ],
         "general.port": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -3167,10 +3061,7 @@
         ],
         "general.startdelay": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -3224,8 +3115,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3248,9 +3139,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3470,8 +3361,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3491,9 +3382,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3721,10 +3612,7 @@
         ],
         "caref": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "CertificateField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4177,8 +4065,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -4199,9 +4087,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -4542,10 +4430,7 @@
         ],
         "caref": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "CertificateField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4766,10 +4651,7 @@
         ],
         "in_use": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "BooleanField",
             "base": "BooleanField",
             "read_shape": "string",
@@ -4779,10 +4661,7 @@
         ],
         "is_user": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "BooleanField",
             "base": "BooleanField",
             "read_shape": "string",
@@ -5108,8 +4987,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5127,9 +5006,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5337,10 +5216,7 @@
         ],
         "endpoint": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IPPortField",
             "base": "BaseSetField",
             "read_shape": "string",
@@ -5378,10 +5254,7 @@
         ],
         "name": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -5492,10 +5365,7 @@
         ],
         "serverport": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "PortField",
             "base": "BaseListField",
             "read_shape": "string",
@@ -5544,10 +5414,7 @@
         ],
         "tunneladdress": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "select",
@@ -5575,8 +5442,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5610,9 +5477,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5694,8 +5561,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5715,9 +5582,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5909,10 +5776,7 @@
         ],
         "carp_depend_on": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "VirtualIPField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -5952,10 +5816,7 @@
         ],
         "disableroutes": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "BooleanField",
             "base": "BooleanField",
             "read_shape": "string",
@@ -5971,10 +5832,7 @@
         ],
         "dns": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "select",
@@ -6016,10 +5874,7 @@
         ],
         "gateway": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "NetworkField",
             "base": "BaseSetField",
             "read_shape": "string",
@@ -6066,10 +5921,7 @@
         ],
         "mtu": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -6085,10 +5937,7 @@
         ],
         "name": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -6139,10 +5988,7 @@
         ],
         "port": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "PortField",
             "base": "BaseListField",
             "read_shape": "string",
@@ -6251,8 +6097,8 @@
         "6b7e4aecc33eea85": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:28:20Z",
+          "generator": "0.40.0",
+          "date": "2026-12-18T09:57:21Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -6283,9 +6129,9 @@
         },
         "869120d96a926019": {
           "release": "26.7.11",
-          "composition": "26.7.11p2~a329303d947c",
-          "generator": "0.39.0",
-          "date": "2026-12-17T21:29:10Z",
+          "composition": "26.7.11p3~09dfd288ac6b",
+          "generator": "0.40.0",
+          "date": "2026-12-18T10:01:17Z",
           "read": "ok",
           "write": "ok",
           "steps": [

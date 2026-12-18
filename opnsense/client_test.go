@@ -380,9 +380,12 @@ func TestReadBackCause(t *testing.T) {
 
 func TestValidationFromTheFirewall(t *testing.T) {
 	ctx := context.Background()
-	c := mustConnect(t, newFake(t))
+	f := newFake(t)
+	c := mustConnect(t, f)
 	n, _ := c.Entries(neighbors)
-	_, err := n.Add(ctx, Values{"address": "not-an-ip"})
+	// a value the client's own checks pass, refused by the firewall
+	f.addAnswer = map[string]any{"result": "failed", "validations": map[string]any{"neighbor.address": "Entry \"192.0.2.14\" is not a valid network segment or IP address."}}
+	_, err := n.Add(ctx, Values{"address": "192.0.2.14"})
 	var v *ErrValidation
 	if !errors.As(err, &v) || !strings.Contains(v.Fields["address"], "valid network") {
 		t.Errorf("validation: %v", err)
