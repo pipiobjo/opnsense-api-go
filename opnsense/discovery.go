@@ -98,6 +98,7 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 	}
 	byID := map[string]*Schema{}
 	vars := map[string]map[string][]*variant{} // id -> field -> variants
+	keyed := map[string]map[string]bool{}      // id -> the fields that name its entries
 	pkgs := make([]string, 0, len(data.Docs))
 	for p := range data.Docs {
 		pkgs = append(pkgs, p)
@@ -125,6 +126,14 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 				}
 			}
 			slices.Sort(s.SharedWith)
+			for _, a := range r.API {
+				if k := a.Keyed(); k != "" {
+					if keyed[id] == nil {
+						keyed[id] = map[string]bool{}
+					}
+					keyed[id][k] = true
+				}
+			}
 			for name, fvs := range r.Fields {
 				for _, f := range fvs {
 					x := &variant{f: f, order: -1, oldest: int(^uint(0) >> 1),
@@ -168,6 +177,10 @@ func Schemas(data *capability.Set) ([]Schema, error) {
 				}
 			}
 			fi := fieldInfo(name, newest.f, nil, related)
+			// names the entries in some version: the schema has to know it
+			// before a firewall is connected (a consumer requires it and
+			// replaces the entry when it changes)
+			fi.Fixed = keyed[id][name]
 			var distinct []Variant
 			for _, x := range vs {
 				fi.Secret = fi.Secret || x.f.Secret(name)

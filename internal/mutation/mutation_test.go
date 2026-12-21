@@ -31,6 +31,9 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"the schema does not say which field names a fixed entry", "opnsense/discovery.go",
+		"fi.Fixed = keyed[id][name]", "_ = keyed",
+		"./opnsense", "^TestFixedInSchemas$"},
 	{"the fake firewall accepts a reference to an entry that does not exist", "opnsense/opnsensetest/fake.go",
 		"\t\tcase fl.ReadShape == \"select\":\n",
 		"\t\tcase fl.ReadShape == \"select\" && false:\n",

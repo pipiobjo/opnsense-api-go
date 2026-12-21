@@ -665,3 +665,32 @@ func TestNeededDefault(t *testing.T) {
 		t.Errorf("sent %v", sent)
 	}
 }
+
+// TestFixedInSchemas: a field that names the entries of a list belonging to the
+// firewall is Fixed in Schemas too, without a connection, so a consumer can
+// build its schema from it; no other field is.
+func TestFixedInSchemas(t *testing.T) {
+	ss, err := Schemas(formsData(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixed := map[string][]string{}
+	for _, s := range ss {
+		for name, f := range s.Fields {
+			if f.Fixed {
+				fixed[s.ID] = append(fixed[s.ID], name)
+			}
+		}
+	}
+	if got := fixed[rulesets]; !slices.Equal(got, []string{"filename"}) {
+		t.Errorf("%s: fixed %v, want [filename]", rulesets, got)
+	}
+	for id, names := range fixed {
+		if id != rulesets && !strings.Contains(id, "#") {
+			t.Errorf("%s: settings with a fixed field %v", id, names)
+		}
+	}
+	if len(fixed) == 0 || fixed["unbound/settings#hosts.host"] != nil {
+		t.Errorf("fixed fields %v", fixed)
+	}
+}
