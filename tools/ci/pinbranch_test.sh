@@ -134,6 +134,15 @@ out=$(KEY=k8 PIN_BASE=nope run propose)
 check "a base that is no commit: refused" "$out" "PIN_BASE is not a commit"
 mv "$STATE/compare.keep" "$STATE/compare" 2>/dev/null || rm -f "$STATE/compare"
 
+# main got the pins another way (a person pinned by hand): the open
+# proposal can no longer land, and no later "propose" would close it
+out=$(KEY=k9 run propose)
+echo https://github.com/o/r/pull/9 > "$STATE/open_pr"
+out=$(run current)
+check "current: an open proposal is closed" "$(calls)" "gh pr close spec-pin/k9-${base:0:12} -R o/r --delete-branch"
+check "current: its branch goes" "$(git ls-remote origin)" "spec-pin/k9" absent
+rm -f "$STATE/open_pr"
+
 out=$(run bogus)
 check "unknown command: usage" "$out" "pinbranch.sh exited 2"
 

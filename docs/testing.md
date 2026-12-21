@@ -137,7 +137,10 @@ merged on the tested commit only when the branch is one commit on `main`
 that changes the pinned files only; a failed one runs its failed jobs
 once more and is deleted after a second failure; a branch for another
 state or another `main` is removed; merged branches are cleaned up; an
-unchanged state pins nothing. Two hand mutations (the file check
+unchanged state pins nothing; when `main` holds the newest state
+already (`current`, a person pinned by hand), every open proposal is
+closed, since it can no longer land and no later proposal would close it
+(a no-op `current` fails the test). Two hand mutations (the file check
 removed, every failure run again) make it fail.
 
 ## The integration test in detail

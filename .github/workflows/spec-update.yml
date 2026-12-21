@@ -71,6 +71,7 @@ jobs:
           new_data=$(tools/ci/catalog-ref.sh latest)
           if [ "$cur_spec" = "$new_spec" ] && [ "$cur_data" = "$new_data" ]; then
             echo "pins are current: spec ${cur_spec:0:12}, data $cur_data" | tee -a "$GITHUB_STEP_SUMMARY"
+            tools/ci/pinbranch.sh current
             exit 0
           fi
           export PIN_KEY="${new_spec:0:12}-${new_data#catalog-v1-}" \

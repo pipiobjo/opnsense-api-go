@@ -8,6 +8,10 @@
 #
 #   tools/ci/pinbranch.sh cleanup    delete merged branches PIN_PREFIX/...
 #   tools/ci/pinbranch.sh propose    propose PIN_KEY, or carry its branch on
+#   tools/ci/pinbranch.sh current    main holds the newest state: close
+#                                    every open proposal (one left behind
+#                                    when main got the pins another way
+#                                    can no longer land and would stay open)
 #
 # Run in a checkout of main with the job token in GH_TOKEN (contents,
 # pull-requests and actions: write). Environment:
@@ -42,12 +46,12 @@ bot=(-c user.name='github-actions[bot]' -c user.email='41898282+github-actions[b
 cleanup() {
   # GitHub's "delete head branches" does not act on a merge by GitHub
   # Actions (client PR #3, 2026-11-25)
-  local done
-  for done in $(gh pr list -R "$GITHUB_REPOSITORY" --base main --state merged --limit 20 --json headRefName \
+  local merged
+  for merged in $(gh pr list -R "$GITHUB_REPOSITORY" --base main --state merged --limit 20 --json headRefName \
     -q ".[] | select(.headRefName | startswith(\"$PIN_PREFIX/\")) | .headRefName"); do
-    if git ls-remote --exit-code --heads origin "$done" >/dev/null; then
-      gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$done" >/dev/null
-      echo "deleted merged $done"
+    if git ls-remote --exit-code --heads origin "$merged" >/dev/null; then
+      gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$merged" >/dev/null
+      echo "deleted merged $merged"
     fi
   done
 }
@@ -60,22 +64,27 @@ open_pr() { # the pull request of $branch, opened if missing
   echo "$url"
 }
 
-propose() {
-  : "${PIN_KEY:?}" "${PIN_FILES:?}" "${PIN_TITLE:?}" "${PIN_APPLY:?}" "${PIN_WORKFLOW:?}"
-  local base old id state attempt sha tip cmp files f url
-  base=$(git rev-parse HEAD)
-  branch="$PIN_PREFIX/$PIN_KEY-${base:0:12}"
-  # a branch made on another main, or for another state, no longer lands
-  # what was tested: close it, this run proposes afresh
+retire() { # every branch PIN_PREFIX/... but $1, and its pull request
+  local old
   for old in $(git ls-remote --heads origin "$PIN_PREFIX/*" | sed 's|.*refs/heads/||'); do
-    [ "$old" != "$branch" ] || continue
+    [ "$old" != "${1:-}" ] || continue
     if [ -n "$(gh pr list -R "$GITHUB_REPOSITORY" --head "$old" --state open --json number -q '.[0].number // empty')" ]; then
-      gh pr close "$old" -R "$GITHUB_REPOSITORY" --delete-branch --comment "superseded; the pin job proposes $branch"
+      gh pr close "$old" -R "$GITHUB_REPOSITORY" --delete-branch --comment "superseded; $2"
     else
       gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$old" >/dev/null
     fi
     echo "removed $old"
   done
+}
+
+propose() {
+  : "${PIN_KEY:?}" "${PIN_FILES:?}" "${PIN_TITLE:?}" "${PIN_APPLY:?}" "${PIN_WORKFLOW:?}"
+  local base id state attempt sha tip cmp files f url
+  base=$(git rev-parse HEAD)
+  branch="$PIN_PREFIX/$PIN_KEY-${base:0:12}"
+  # a branch made on another main, or for another state, no longer lands
+  # what was tested: close it, this run proposes afresh
+  retire "$branch" "the pin job proposes $branch"
   if ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
     if [ -n "${PIN_BASE:-}" ] && [ "$PIN_BASE" != "$base" ]; then
       [[ "$PIN_BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PIN_BASE is not a commit: $PIN_BASE"; return 1; }
@@ -141,5 +150,6 @@ propose() {
 case "${1:-}" in
   cleanup) cleanup ;;
   propose) propose ;;
-  *) sed -n '4,31p' "$0"; exit 2 ;;
+  current) retire "" "main holds the newest state already" ;;
+  *) sed -n '4,39p' "$0"; exit 2 ;;
 esac
