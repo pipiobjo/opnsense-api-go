@@ -465,7 +465,7 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"errorTitle":   fmt.Sprintf("Item %s {%s} in use by:", rt.st.api.ModelPath, arg),
+				"errorTitle":   fmt.Sprintf("Item %s {%s} in use by:", rt.st.api.ModelPath, entryName(rt.st.entries[arg], arg)),
 				"errorMessage": strings.Join(by, "\n") + "\n",
 				"errorLevel":   "error",
 			})
@@ -969,6 +969,7 @@ func (f *Firewall) referrers(rt route, arg string) []string {
 		return nil
 	}
 	model := strings.ReplaceAll(rt.st.api.Model, `\`, ".")
+	short := func(m string) string { return m[strings.LastIndex(m, `\`)+1:] }
 	var by []string
 	for _, st := range f.res {
 		for name, fl := range st.fields {
@@ -978,7 +979,7 @@ func (f *Firewall) referrers(rt route, arg string) []string {
 				}
 				for _, id := range st.order {
 					if slices.Contains(strings.Split(st.entries[id][name], ","), arg) {
-						by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", st.api.Model, st.entries[id]["description"], st.api.Model, st.api.ModelPath, id))
+						by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", short(st.api.Model), entryName(st.entries[id], id), short(st.api.Model), st.api.ModelPath, id))
 					}
 				}
 			}
@@ -986,4 +987,15 @@ func (f *Firewall) referrers(rt route, arg string) []string {
 	}
 	sort.Strings(by)
 	return by
+}
+
+// entryName: what OPNsense names an entry in its messages, its description,
+// descr or name, else its ID.
+func entryName(e map[string]string, id string) string {
+	for _, f := range []string{"description", "descr", "name"} {
+		if e[f] != "" {
+			return e[f]
+		}
+	}
+	return id
 }
