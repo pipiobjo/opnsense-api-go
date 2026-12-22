@@ -910,3 +910,65 @@ func TestEmptyFilled(t *testing.T) {
 		t.Errorf("left empty: %v", err)
 	}
 }
+
+// TestFakeRows: a list of objects (os-nginx's ACL and SNI map; here made
+// from an os-frr field) is stored as its JSON text and shown as objects on
+// get, as OPNsense does; a member that refers to an entry must name one
+// the firewall has.
+func TestFakeRows(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := data.Docs["os-frr"].Resources[networks]
+	var area *capability.Field
+	for _, f := range res.Fields["area"] {
+		if len(f.Relations) > 0 {
+			area = f
+		}
+	}
+	if area == nil {
+		t.Fatal("area relates to nothing: the test checks nothing")
+	}
+	ranges := area.Clone() // in the same versions
+	ranges.Type, ranges.Base, ranges.ReadShape, ranges.Required, ranges.Relations = "TextField", "TextField", "rows", false, nil
+	ranges.Rows = &capability.Rows{Items: "range", Fields: map[string]*capability.Field{
+		"area": {Type: "ModelRelationField", Required: true, Relations: area.Relations},
+		"kind": {Type: "OptionField", Required: true, Options: []capability.Option{{Value: "a"}, {Value: "b"}}}}}
+	res.Fields["ranges"] = []*capability.Field{ranges}
+	fw, c := setup(t, opnsensetest.Config{Data: data})
+	ctx := context.Background()
+	areas, err := c.Entries("quagga/ospfsettings#areas.area")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := areas.Add(ctx, opnsense.Values{"id": "0.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := c.Entries(networks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []map[string]string{{"area": a, "kind": "b"}, {"area": a, "kind": "a"}}
+	id, err := e.Add(ctx, opnsense.Values{"area": a, "ipaddr": "192.0.2.0", "netmask": "24", "ranges": rows})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got["ranges"], rows) {
+		t.Errorf("get: %#v, want %#v", got["ranges"], rows)
+	}
+	if s := fw.Entries(networks)[id]["ranges"]; !strings.HasPrefix(s, `[{"area":`) {
+		t.Errorf("stored %q, want the JSON text", s)
+	}
+	_, err = e.Add(ctx, opnsense.Values{"area": a, "ipaddr": "192.0.2.0", "netmask": "24",
+		"ranges": []map[string]string{{"area": "00000000-0000-4000-8000-999999999999", "kind": "a"}}})
+	var val *opnsense.ErrValidation
+	if !errors.As(err, &val) || !strings.HasSuffix(firstKey(val.Fields), "ranges") {
+		t.Errorf("a member naming no entry: %v", err)
+	}
+}

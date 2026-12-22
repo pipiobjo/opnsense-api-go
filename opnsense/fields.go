@@ -6,6 +6,7 @@ package opnsense
 import (
 	"context"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -85,6 +86,11 @@ type FieldInfo struct {
 	// read returns the elements in the order written. Model it as an
 	// ordered list; any other list field as a set.
 	Ordered bool
+	// Members: with Kind KindRows (a list of objects), the members every
+	// object has, sorted by Name, each described as a field (its type,
+	// options, relations); such a value is a []map[string]string with each
+	// of them. Encode and Check check the members.
+	Members []FieldInfo
 	// Default: the value a new entry gets, nil if none; also nil when the
 	// model's default is not a valid value (gap invalid-default in Gaps),
 	// because the firewall refuses to save it.
@@ -409,6 +415,11 @@ func fieldInfo(name string, f *capability.Field, runtime []string, related map[s
 		fi.Case, fi.Write = c.Limits.Case, c.Limits.Write
 	}
 	fi.Ordered = c.Ordered()
+	if c.Rows != nil {
+		for _, m := range slices.Sorted(maps.Keys(c.Rows.Fields)) {
+			fi.Members = append(fi.Members, fieldInfo(m, c.Rows.Fields[m], nil, related))
+		}
+	}
 	if slices.Contains(c.Gaps, capability.GapInvalidDefault) {
 		fi.Default = nil
 	}

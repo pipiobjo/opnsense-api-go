@@ -544,6 +544,17 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 				if !st.fields[k].WriteOnly {
 					row[k] = v
 				}
+				if st.fields[k].Rows != nil && v != "" {
+					// the search shows the ids the objects are stored
+					// under, not the objects
+					var objs []any
+					_ = json.Unmarshal([]byte(v), &objs)
+					ids := make([]string, len(objs))
+					for i := range objs {
+						ids[i] = fmt.Sprintf("%s-%d", id, i+1)
+					}
+					row[k] = strings.Join(ids, ",")
+				}
 			}
 			rows = append(rows, row)
 		}
@@ -699,6 +710,21 @@ func (f *Firewall) validate(st *store, v, before map[string]string, creating boo
 		case s == "":
 		case fl.Type == "BooleanField" && s != "0" && s != "1":
 			bad[key] = "Value should be a boolean (0,1)."
+		case fl.Rows != nil:
+			// a member that refers to an entry or an option must name one
+			// the firewall has (os-nginx's SNI map: an upstream)
+			var objs []map[string]string
+			if json.Unmarshal([]byte(s), &objs) != nil {
+				bad[key] = "Not a list of objects."
+				continue
+			}
+			for i, obj := range objs {
+				for m, mf := range fl.Rows.Fields {
+					if offered := f.offered(mf); offered != nil && !slices.Contains(offered, obj[m]) {
+						bad[key] = fmt.Sprintf("Object %d: %s %s not in list.", i+1, m, obj[m])
+					}
+				}
+			}
 		case fl.ReadShape == "select":
 			offered := f.offers(st, name, fl)
 			if offered == nil {
@@ -830,6 +856,13 @@ func (f *Firewall) render(st *store, v map[string]string) map[string]any {
 			s = ""
 		}
 		var val any = s
+		if fl.Rows != nil {
+			// get shows the objects
+			var objs []any
+			if s != "" && json.Unmarshal([]byte(s), &objs) == nil {
+				val = objs
+			}
+		}
 		if fl.ReadShape == "select" {
 			sel := map[string]bool{}
 			for _, k := range split(s, fl.Separator()) {
@@ -887,6 +920,11 @@ func flatten(prefix string, in map[string]any, out map[string]string) {
 			flatten(p, x, out)
 		case nil:
 			out[p] = ""
+		case []any:
+			// a list of objects (os-nginx): kept as its JSON text, which
+			// is how OPNsense stores it
+			b, _ := json.Marshal(x)
+			out[p] = string(b)
 		default:
 			out[p] = fmt.Sprint(x)
 		}

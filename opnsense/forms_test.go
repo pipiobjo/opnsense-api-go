@@ -694,3 +694,31 @@ func TestFixedInSchemas(t *testing.T) {
 		t.Errorf("fixed fields %v", fixed)
 	}
 }
+
+// TestMembersOfRows: a list of objects describes its members in FieldInfo,
+// sorted, each as a field with its options and relations (os-nginx's SNI
+// map: a host name and an upstream entry per object), so a consumer can
+// model each object and fill a relation without reading the data; other
+// fields have none.
+func TestMembersOfRows(t *testing.T) {
+	const upstreams = "nginx/settings#upstream"
+	f := &capability.Field{Type: "TextField", ReadShape: "rows", Rows: &capability.Rows{Items: "item", Fields: map[string]*capability.Field{
+		"upstream": {Type: "ModelRelationField", Required: true, Relations: []capability.Relation{{Source: "OPNsense.Nginx.Nginx", Items: "upstream"}}},
+		"action":   {Type: "OptionField", Required: true, Options: []capability.Option{{Value: "deny"}, {Value: "allow"}}}}}}
+	related := map[string][]string{relationKey("OPNsense.Nginx.Nginx", "upstream"): {upstreams}}
+	fi := fieldInfo("data", f, nil, related)
+	var names []string
+	for _, m := range fi.Members {
+		names = append(names, m.Name)
+	}
+	if fi.Kind != capability.KindRows || !slices.Equal(names, []string{"action", "upstream"}) {
+		t.Fatalf("list of objects: kind %v, members %v", fi.Kind, names)
+	}
+	if a, u := fi.Members[0], fi.Members[1]; len(a.Options) != 2 || !a.Required ||
+		len(u.Relations) != 1 || !slices.Equal(u.Relations[0].Resources, []string{upstreams}) {
+		t.Errorf("members: %+v", fi.Members)
+	}
+	if fi := fieldInfo("description", &capability.Field{Type: "TextField"}, nil, nil); fi.Members != nil {
+		t.Errorf("text field: members %v", fi.Members)
+	}
+}

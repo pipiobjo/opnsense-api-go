@@ -31,6 +31,16 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"a member of a list of objects loses its relations", "opnsense/fields.go",
+		"fieldInfo(m, c.Rows.Fields[m], nil, related))", "fieldInfo(m, c.Rows.Fields[m], nil, nil))",
+		"./opnsense", "^TestMembersOfRows$"},
+	{"the fake firewall shows a list of objects as text on get", "opnsense/opnsensetest/fake.go",
+		"\t\tif fl.Rows != nil {\n\t\t\t// get shows the objects\n", "\t\tif false {\n",
+		"./opnsense/opnsensetest/", "^TestFakeRows$"},
+	{"the fake firewall accepts a member naming no entry", "opnsense/opnsensetest/fake.go",
+		"if offered := f.offered(mf); offered != nil && !slices.Contains(offered, obj[m]) {",
+		"if offered := f.offered(mf); false && offered != nil && !slices.Contains(offered, obj[m]) {",
+		"./opnsense/opnsensetest/", "^TestFakeRows$"},
 	{"the schema does not say which field names a fixed entry", "opnsense/discovery.go",
 		"fi.Fixed = keyed[id][name]", "_ = keyed",
 		"./opnsense", "^TestFixedInSchemas$"},
