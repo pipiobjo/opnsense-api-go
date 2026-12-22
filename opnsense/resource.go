@@ -290,7 +290,7 @@ func (e *Entries) Delete(ctx context.Context, id string) error {
 	}
 	var resp map[string]any
 	if err := b.c.post(transport.Hide(ctx, b.hidden(id)), b.path(op, id), nil, &resp, b.activation()); err != nil {
-		return err
+		return b.refusedDelete(ctx, id, err)
 	}
 	says := op.Answer
 	if says == nil {
@@ -833,4 +833,20 @@ func uniq(in []string) []string {
 		}
 	}
 	return out
+}
+
+// refusedDelete: a deletion the firewall answered with a message of its own
+// (an HTTP error, so ErrOutcomeUnknown) is ErrDeleteRefused when the entry
+// is still there; otherwise err as it is. A deletion sends no values, so
+// the message cannot echo any.
+func (b *bound) refusedDelete(ctx context.Context, id string, err error) error {
+	var he *HTTPError
+	if !errors.As(err, &he) || he.Message == "" {
+		return err
+	}
+	if _, gerr := b.getObject(ctx, id); gerr != nil {
+		return err // gone, or not known: the outcome stays unknown
+	}
+	b.c.unmarkPending(b.activation())
+	return &ErrDeleteRefused{Resource: b.id, Title: he.Title, Message: he.Message}
 }

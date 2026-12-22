@@ -28,6 +28,20 @@ var ErrOutcomeUnknown = transport.ErrOutcomeUnknown
 // ErrNotFound: the entry does not exist (anymore).
 var ErrNotFound = errors.New("opnsense: entry not found")
 
+// ErrDeleteRefused: the firewall refused to delete an entry with a message
+// of its own, and the entry is still there: nothing changed. OPNsense
+// refuses to delete an entry other entries refer to and names them in
+// Message (Title "Item <list> {<name>} in use by:").
+type ErrDeleteRefused struct {
+	Resource       string
+	Title, Message string
+}
+
+func (e *ErrDeleteRefused) Error() string {
+	msg := strings.TrimSpace(e.Title + " " + e.Message)
+	return fmt.Sprintf("opnsense: the firewall refused to delete the entry of %s, it is unchanged: %s", e.Resource, msg)
+}
+
 // HTTPError is a response other than 2xx.
 type HTTPError = transport.HTTPError
 

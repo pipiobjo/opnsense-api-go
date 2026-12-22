@@ -1049,3 +1049,66 @@ func TestRowsLeftOnSet(t *testing.T) {
 		t.Errorf("after the sets: %v", got)
 	}
 }
+
+// TestDeleteRefused: deleting an entry another entry refers to is refused by
+// the firewall with a message of its own (HTTP 500, errorTitle and
+// errorMessage naming the referrer). Delete reports ErrDeleteRefused with
+// that message, not an unknown outcome, the entry stays, and nothing is
+// pending; once the referrer is gone the deletion succeeds. An HTTP 500
+// without such a message stays an unknown outcome.
+func TestDeleteRefused(t *testing.T) {
+	fw, c, a := rowsSetup(t, false)
+	ctx := context.Background()
+	nets, err := c.Entries(networks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := nets.Add(ctx, opnsense.Values{"area": a, "ipaddr": "192.0.2.0", "netmask": "24"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	areas, err := c.Entries("quagga/ospfsettings#areas.area")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = areas.Delete(ctx, a)
+	var refused *opnsense.ErrDeleteRefused
+	if !errors.As(err, &refused) {
+		t.Fatalf("delete of an area in use: %v, want ErrDeleteRefused", err)
+	}
+	if errors.Is(err, opnsense.ErrOutcomeUnknown) {
+		t.Errorf("a refused deletion is an unknown outcome: %v", err)
+	}
+	if !strings.Contains(err.Error(), "in use by") || !strings.Contains(err.Error(), n) {
+		t.Errorf("the message does not name the referrer: %v", err)
+	}
+	if fw.Entries("quagga/ospfsettings#areas.area")[a] == nil {
+		t.Error("the area was deleted")
+	}
+	if p := c.Pending(); len(p) > 0 {
+		t.Errorf("pending after a refused deletion: %v", p)
+	}
+	if err := nets.Delete(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	if err := areas.Delete(ctx, a); err != nil {
+		t.Errorf("delete after the referrer is gone: %v", err)
+	}
+
+	// a message, and the entry is gone: the outcome stays unknown
+	raised, c2 := setup(t, opnsensetest.Config{Raise: func(method, path string) bool { return method == "POST" && strings.Contains(path, "/del") }})
+	nb, err := c2.Entries(neighbors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := nb.Add(ctx, opnsense.Values{"address": "192.0.2.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := nb.Delete(ctx, h); !errors.Is(err, opnsense.ErrOutcomeUnknown) || errors.As(err, &refused) {
+		t.Errorf("deleted, then an error message: %v, want an unknown outcome", err)
+	}
+	if len(raised.Entries(neighbors)) != 0 || len(c2.Pending()) == 0 {
+		t.Errorf("the deletion is not saved and pending: %d entries, pending %v", len(raised.Entries(neighbors)), c2.Pending())
+	}
+}

@@ -497,6 +497,18 @@ func (c *Client) markPending(apply string) {
 	c.mu.Unlock()
 }
 
+// unmarkPending takes back one markPending: the change turned out not to be
+// saved.
+func (c *Client) unmarkPending(apply string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pending[apply] > 1 {
+		c.pending[apply]--
+	} else {
+		delete(c.pending, apply)
+	}
+}
+
 // post sends a change. If it reached the firewall but the outcome is
 // unknown, the apply endpoint is marked pending: the change may be saved.
 func (c *Client) post(ctx context.Context, path string, body, out any, apply string) error {

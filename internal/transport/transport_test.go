@@ -413,3 +413,35 @@ func TestIsSearch(t *testing.T) {
 		}
 	}
 }
+
+// TestOwnError: OPNsense's own error answer (errorTitle, errorMessage) is
+// kept in full on the HTTPError, with a hidden ID replaced, and stays out
+// of Error(); any other answer leaves both empty.
+func TestOwnError(t *testing.T) {
+	const id = "4182e652-3621-4406-8df9-f64371d6bb29"
+	long := strings.Repeat("Nginx - x {Nginx.location.00000000-0000-4000-8000-000000000000}\n", 10) // longer than Body keeps
+	for name, c := range map[string]struct{ body, title, message string }{
+		"own":      {`{"errorMessage":"` + strings.ReplaceAll(long, "\n", `\n`) + `in ` + id + `","errorTitle":"Item ip_acl {inuse} in use by:","errorLevel":"error"}`, "Item ip_acl {inuse} in use by:", strings.TrimSpace(long) + "\nin (id)"},
+		"html":     {`<html>error</html>`, "", ""},
+		"no text":  {`{"errorMessage":{"x":1}}`, "", ""},
+		"no title": {`{"errorMessage":"failed"}`, "", "failed"},
+	} {
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(c.body))
+		}))
+		var out any
+		err := newT(t, srv).Post(Hide(context.Background(), id), "/api/x/del/"+id, nil, &out, 0)
+		srv.Close()
+		var he *HTTPError
+		if !errors.As(err, &he) {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if he.Title != c.title || he.Message != c.message {
+			t.Errorf("%s: title %q message %q, want %q %q", name, he.Title, he.Message, c.title, c.message)
+		}
+		if c.message != "" && strings.Contains(err.Error(), c.message) {
+			t.Errorf("%s: the message is in Error(): %v", name, err)
+		}
+	}
+}

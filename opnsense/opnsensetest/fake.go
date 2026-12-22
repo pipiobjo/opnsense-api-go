@@ -82,6 +82,10 @@ type Config struct {
 	// 502 instead of the result: a change whose answer was lost on the way
 	// (ErrOutcomeUnknown). Called for each request.
 	Lose func(method, path string) bool
+	// Raise, if set and true for a request, does it and then answers HTTP
+	// 500 with a message of its own: OPNsense's code raised an exception
+	// after the change was saved. Called for each request.
+	Raise func(method, path string) bool
 	// Refuse, if set and true for a request, answers {"result": "failed"}
 	// without doing anything: a write the firewall refused (a validation
 	// the data does not describe). Called for each request.
@@ -456,9 +460,25 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 			reply(map[string]any{"result": "failed", "validations": map[string]string{}})
 			return
 		}
+		if by := f.referrers(rt, arg); len(by) > 0 {
+			// as OPNsense's delBase: refused before anything is deleted
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"errorTitle":   fmt.Sprintf("Item %s {%s} in use by:", rt.st.api.ModelPath, arg),
+				"errorMessage": strings.Join(by, "\n") + "\n",
+				"errorLevel":   "error",
+			})
+			return
+		}
 		out := f.handle(rt, arg, body)
 		if f.cfg.Lose != nil && f.cfg.Lose(r.Method, r.URL.Path) {
 			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		if f.cfg.Raise != nil && f.cfg.Raise(r.Method, r.URL.Path) {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"errorMessage":"raised by the test after the change"}`)
 			return
 		}
 		reply(out)
@@ -939,4 +959,31 @@ func mapsWithout(m map[string]any, key string) map[string]any {
 		}
 	}
 	return out
+}
+
+// referrers: for a deletion, the entries whose relation field holds the
+// entry to delete, as OPNsense names them when it refuses the deletion
+// ("<model> - <description> {<model>.<list>.<id>}").
+func (f *Firewall) referrers(rt route, arg string) []string {
+	if rt.op != "del" || rt.st == nil || rt.st.entries[arg] == nil {
+		return nil
+	}
+	model := strings.ReplaceAll(rt.st.api.Model, `\`, ".")
+	var by []string
+	for _, st := range f.res {
+		for name, fl := range st.fields {
+			for _, rel := range fl.Relations {
+				if !strings.EqualFold(rel.Source, model) || rel.Items != rt.st.api.ModelPath {
+					continue
+				}
+				for _, id := range st.order {
+					if slices.Contains(strings.Split(st.entries[id][name], ","), arg) {
+						by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", st.api.Model, st.entries[id]["description"], st.api.Model, st.api.ModelPath, id))
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(by)
+	return by
 }

@@ -102,6 +102,11 @@ type HTTPError struct {
 	Method, Path string
 	Status       int
 	Body         string // at most 300 bytes; not in Error(), it may echo values
+	// Title and Message: OPNsense's own error answer (errorTitle,
+	// errorMessage: an exception its code raised, as when a deletion is
+	// refused because other entries refer to the entry), in full, with a
+	// hidden ID replaced; "" for any other answer. Not in Error() either.
+	Title, Message string
 }
 
 // Error names the request and the status, never the body: an error page
@@ -452,7 +457,9 @@ func (t *Transport) do(ctx context.Context, method, path string, query url.Value
 		return false, &HTTPError{Method: method, Path: path, Status: resp.StatusCode}
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
 		busy := resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusGatewayTimeout
-		return busy, &HTTPError{Method: method, Path: path, Status: resp.StatusCode, Body: Trunc(raw)}
+		he := &HTTPError{Method: method, Path: path, Status: resp.StatusCode, Body: Trunc(raw)}
+		he.Title, he.Message = ownError(ctx, raw)
+		return busy, he
 	}
 	if out == nil {
 		return false, nil
@@ -505,4 +512,26 @@ func Trunc(b []byte) string {
 		n--
 	}
 	return s[:n] + "..."
+}
+
+// ownError reads OPNsense's own error answer: a JSON object with the text
+// errorMessage (and errorTitle), as its API renders an exception of its
+// code. A hidden ID (Hide) is replaced as in the path.
+func ownError(ctx context.Context, raw []byte) (title, message string) {
+	var v struct {
+		Title   any `json:"errorTitle"`
+		Message any `json:"errorMessage"`
+	}
+	if json.Unmarshal(raw, &v) != nil {
+		return "", ""
+	}
+	message, _ = v.Message.(string)
+	if message == "" {
+		return "", ""
+	}
+	title, _ = v.Title.(string)
+	if id, ok := ctx.Value(hideKey{}).(string); ok {
+		title, message = strings.ReplaceAll(title, id, "(id)"), strings.ReplaceAll(message, id, "(id)")
+	}
+	return strings.TrimSpace(title), strings.TrimSpace(message)
 }
