@@ -60,7 +60,7 @@ var duties = map[string]duty{
 	"operation.takes":       {says: "build the path from them", tests: "TestIssuedKey"},
 	"operation.returns":     {says: "find the entry by them", tests: "TestNewEntry"},
 	"operation.once":        {says: "hand them to the caller, never log them", tests: "TestIssuedKey"},
-	"operation.gaps":        {says: "handle the codes it knows, treat the others as not fully described", tests: "TestReadBackCause TestSilentDelete TestTemplates"},
+	"operation.gaps":        {says: "handle the codes it knows, treat the others as not fully described", tests: "TestReadBackCause TestSilentDelete TestTemplates TestRowsLeftOnSet"},
 	"action.done":           {says: "take these for success, else only ok", tests: "TestActivationWithItsOwnAnswer TestApplyNeedsAnExplicitOK"},
 	"action.service":        {says: "after failed: off and not running is success; after ok: on and stopped means activate once more, then report", tests: "TestServiceFollowsItsSwitch TestServiceSwitchedElsewhere"},
 	"field.read_shape":      {says: "read a select by its selected keys, rows as a list of objects", tests: "TestWireAndDecode"},

@@ -184,6 +184,7 @@ const (
 	GapInvalidDefault    = "invalid-default"     // the model's default is not a valid value (upstream error)
 	GapModelValidation   = "model-validation"    // the model checks the field together with other fields or entries
 	GapEmptyNotShown     = "empty-not-shown"     // an empty value reads as null or as a value from elsewhere
+	GapRowsLeft          = "rows-left"           // a set that sends a list of objects leaves the replaced objects stored (upstream error)
 )
 
 // HasGap reports whether the operation carries the gap code.

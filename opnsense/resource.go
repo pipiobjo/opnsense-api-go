@@ -236,6 +236,7 @@ func (e *Entries) Set(ctx context.Context, id string, v Values) error {
 	if err != nil {
 		return err
 	}
+	b.unchangedRows(body, sent, obj, order)
 	if err := b.complete(body, sent, op, obj, order); err != nil {
 		return err
 	}

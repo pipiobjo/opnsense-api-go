@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"reflect"
@@ -916,36 +917,8 @@ func TestEmptyFilled(t *testing.T) {
 // get, as OPNsense does; a member that refers to an entry must name one
 // the firewall has.
 func TestFakeRows(t *testing.T) {
-	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	res := data.Docs["os-frr"].Resources[networks]
-	var area *capability.Field
-	for _, f := range res.Fields["area"] {
-		if len(f.Relations) > 0 {
-			area = f
-		}
-	}
-	if area == nil {
-		t.Fatal("area relates to nothing: the test checks nothing")
-	}
-	ranges := area.Clone() // in the same versions
-	ranges.Type, ranges.Base, ranges.ReadShape, ranges.Required, ranges.Relations = "TextField", "TextField", "rows", false, nil
-	ranges.Rows = &capability.Rows{Items: "range", Fields: map[string]*capability.Field{
-		"area": {Type: "ModelRelationField", Required: true, Relations: area.Relations},
-		"kind": {Type: "OptionField", Required: true, Options: []capability.Option{{Value: "a"}, {Value: "b"}}}}}
-	res.Fields["ranges"] = []*capability.Field{ranges}
-	fw, c := setup(t, opnsensetest.Config{Data: data})
+	fw, c, a := rowsSetup(t, false)
 	ctx := context.Background()
-	areas, err := c.Entries("quagga/ospfsettings#areas.area")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := areas.Add(ctx, opnsense.Values{"id": "0.0.0.1"})
-	if err != nil {
-		t.Fatal(err)
-	}
 	e, err := c.Entries(networks)
 	if err != nil {
 		t.Fatal(err)
@@ -970,5 +943,109 @@ func TestFakeRows(t *testing.T) {
 	var val *opnsense.ErrValidation
 	if !errors.As(err, &val) || !strings.HasSuffix(firstKey(val.Fields), "ranges") {
 		t.Errorf("a member naming no entry: %v", err)
+	}
+}
+
+// rowsSetup: a fake with an os-frr network list that has a list of objects
+// "ranges" (members area, a relation, and kind, options a and b), its set
+// with the gap rows-left when left, and an area a to name.
+func rowsSetup(t *testing.T, left bool) (*opnsensetest.Firewall, *opnsense.Client, string) {
+	t.Helper()
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := data.Docs["os-frr"].Resources[networks]
+	var area *capability.Field
+	for _, f := range res.Fields["area"] {
+		if len(f.Relations) > 0 {
+			area = f
+		}
+	}
+	if area == nil {
+		t.Fatal("area relates to nothing: the test checks nothing")
+	}
+	ranges := area.Clone() // in the same versions
+	ranges.Type, ranges.Base, ranges.ReadShape, ranges.Required, ranges.Relations = "TextField", "TextField", "rows", false, nil
+	ranges.Rows = &capability.Rows{Items: "range", Fields: map[string]*capability.Field{
+		"area": {Type: "ModelRelationField", Required: true, Relations: area.Relations},
+		"kind": {Type: "OptionField", Required: true, Options: []capability.Option{{Value: "a"}, {Value: "b"}}}}}
+	res.Fields["ranges"] = []*capability.Field{ranges}
+	if left {
+		for _, api := range res.API {
+			if set := api.Operations["set"]; set != nil {
+				set.Gaps = append(set.Gaps, capability.GapRowsLeft)
+			}
+		}
+	}
+	fw, c := setup(t, opnsensetest.Config{Data: data})
+	ctx := context.Background()
+	areas, err := c.Entries("quagga/ospfsettings#areas.area")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := areas.Add(ctx, opnsense.Values{"id": "0.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fw, c, a
+}
+
+// TestRowsLeftOnSet: where the set of a list of objects leaves the replaced
+// objects stored (gap rows-left), Info says so for that field, and Set sends
+// the list only when it changed, so a change of another field leaves
+// nothing behind. Without the gap the field is not marked.
+func TestRowsLeftOnSet(t *testing.T) {
+	_, plain, _ := rowsSetup(t, false)
+	if e, _ := plain.Entries(networks); e.Info().Fields["ranges"].LeftOnSet {
+		t.Error("marked without the gap")
+	}
+	fw, c, a := rowsSetup(t, true)
+	ctx := context.Background()
+	e, err := c.Entries(networks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in := e.Info(); !in.Fields["ranges"].LeftOnSet || in.Fields["area"].LeftOnSet {
+		t.Errorf("ranges %v, area %v: want only the list of objects marked", in.Fields["ranges"].LeftOnSet, in.Fields["area"].LeftOnSet)
+	}
+	rows := []map[string]string{{"area": a, "kind": "b"}, {"area": a, "kind": "a"}}
+	vals := opnsense.Values{"area": a, "ipaddr": "192.0.2.0", "netmask": "24", "ranges": rows}
+	id, err := e.Add(ctx, vals)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// rangesSent: the last set's body holds the list
+	rangesSent := func() bool {
+		rs := fw.Requests()
+		for i := len(rs) - 1; i >= 0; i-- {
+			if strings.Contains(rs[i].Path, "/set") {
+				for _, w := range rs[i].Body {
+					if obj, ok := w.(map[string]any); ok {
+						_, has := obj["ranges"]
+						return has
+					}
+				}
+			}
+		}
+		t.Fatal("no set sent")
+		return false
+	}
+	vals["netmask"] = "25"
+	if err := e.Set(ctx, id, vals); err != nil {
+		t.Fatal(err)
+	}
+	if rangesSent() {
+		t.Error("an unchanged list of objects was sent with a change of another field")
+	}
+	vals["ranges"] = rows[:1]
+	if err := e.Set(ctx, id, vals); err != nil {
+		t.Fatal(err)
+	}
+	if !rangesSent() {
+		t.Error("a changed list of objects was not sent")
+	}
+	if got, _ := e.Get(ctx, id); !reflect.DeepEqual(got["ranges"], rows[:1]) || fmt.Sprint(got["netmask"]) != "25" {
+		t.Errorf("after the sets: %v", got)
 	}
 }

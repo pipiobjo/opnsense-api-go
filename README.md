@@ -228,7 +228,11 @@ data, writes refused, so its verification result is not this version's),
 whether an entry can be changed in place
 (`Updatable`: the version has a set operation; OPNsense's cron jobs have a
 hand-written one the data does not describe, so they can only be added
-and deleted), each field's type and kind, whether it is required,
+and deleted), each field's type and kind (a list of objects with its
+`Members`; `LeftOnSet` where a set that sends the list leaves the
+replaced objects stored, as os-nginx does until opnsense/plugins#5650:
+a consumer replaces the entry to change it; `Set` sends any list of
+objects only when it changed), whether it is required,
 *runtime-required* (the contract test found the firewall requiring it
 although the model does not say so), write-only (`get` returns it empty,
 so a change made elsewhere cannot be seen; from OPNsense 26.1.8 on a raw

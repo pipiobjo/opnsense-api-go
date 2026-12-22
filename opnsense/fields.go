@@ -91,6 +91,14 @@ type FieldInfo struct {
 	// options, relations); such a value is a []map[string]string with each
 	// of them. Encode and Check check the members.
 	Members []FieldInfo
+	// LeftOnSet: with Kind KindRows, a set that sends the list leaves the
+	// objects it replaces stored on the firewall for good, unused and out of
+	// reach of the API (the data's gap rows-left; os-nginx up to its fix in
+	// opnsense/plugins#5650). An object left that names an entry keeps that
+	// entry from being deleted. Entries.Set sends a list only when it
+	// changed; to change it, a consumer deletes the entry and adds it again,
+	// as a delete removes the objects.
+	LeftOnSet bool
 	// Default: the value a new entry gets, nil if none; also nil when the
 	// model's default is not a valid value (gap invalid-default in Gaps),
 	// because the firewall refuses to save it.
@@ -342,6 +350,7 @@ func (b *bound) info() Info {
 		fi := fieldInfo(name, f, runtime, b.c.related)
 		fi.Overwritten = b.overwritten(name)
 		fi.Fixed = name == b.api.Keyed()
+		fi.LeftOnSet = fi.Kind == capability.KindRows && b.api.Operations["set"].HasGap(capability.GapRowsLeft)
 		for _, op := range []string{"add", "set"} {
 			fi.MayChange = fi.MayChange || b.api.Operations[op].MayChange(name)
 		}

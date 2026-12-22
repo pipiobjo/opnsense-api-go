@@ -295,3 +295,33 @@ func lookup(m map[string]any, path string) (any, bool) {
 	}
 	return cur, true
 }
+
+// unchangedRows leaves a list of objects out of the body of a set when it
+// equals the stored one. A set without the field keeps the objects; one
+// with it replaces all of them, and where the set has the gap rows-left
+// the replaced ones stay stored for good. sent keeps the value, so the
+// read-back shows that it stayed.
+func (b *bound) unchangedRows(body map[string]any, sent map[string]string, obj map[string]any, order map[string][]string) {
+	for name, s := range sent {
+		f := b.res.FieldFor(name, b.frag)
+		if f == nil || f.Rows == nil {
+			continue
+		}
+		raw, shown := lookup(obj, name)
+		if cur, err := f.WireOrdered(raw, order[name]); shown && err == nil && cur == s {
+			deletePath(body, name)
+		}
+	}
+}
+
+func deletePath(m map[string]any, path string) {
+	parts := strings.Split(path, ".")
+	for _, p := range parts[:len(parts)-1] {
+		child, ok := m[p].(map[string]any)
+		if !ok {
+			return
+		}
+		m = child
+	}
+	delete(m, parts[len(parts)-1])
+}
