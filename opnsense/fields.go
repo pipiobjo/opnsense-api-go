@@ -132,12 +132,28 @@ type Option struct{ Value, Label, Group string }
 // sorted: one for most lists, one per type for a family of entries such
 // as Bind's forward, primary and secondary domains, none when no resource
 // serves it), and the conditions an entry must meet to be offered and
-// accepted (Filters, all of them).
+// accepted (Filters, all of them). OnDelete: what deleting the entry the
+// field names does to the entry that names it, on this firewall's version
+// (Info only; "" when the data does not say).
 type Relation struct {
 	Source, Items string
 	Resources     []string
 	Filters       []RelationFilter
+	OnDelete      string
 }
+
+// What deleting the related entry does to an entry that names it
+// (Relation.OnDelete).
+const (
+	// OnDeleteRefused: the firewall refuses the deletion while this entry
+	// names it (ErrDeleteRefused).
+	OnDeleteRefused = "refused"
+	// OnDeleteDeleted: the firewall deletes this entry with it.
+	OnDeleteDeleted = capability.EffectDeleted
+	// OnDeleteCleared: the firewall removes the related entry from this
+	// field.
+	OnDeleteCleared = capability.EffectCleared
+)
 
 // RelationFilter is a condition on a field of the related entries: the
 // field's stored value (a list joined by its separator) must match PHP,
@@ -348,6 +364,9 @@ func (b *bound) info() Info {
 	}
 	for name, f := range b.res.FieldsFor(b.frag) {
 		fi := fieldInfo(name, f, runtime, b.c.related)
+		for i := range fi.Relations {
+			fi.Relations[i].OnDelete = b.onDelete(name, fi.Relations[i])
+		}
 		fi.Overwritten = b.overwritten(name)
 		fi.Fixed = name == b.api.Keyed()
 		fi.LeftOnSet = fi.Kind == capability.KindRows && b.api.Operations["set"].HasGap(capability.GapRowsLeft)
@@ -529,4 +548,31 @@ func cloneFields(m map[string]*capability.Field) map[string]*capability.Field {
 		out[k] = f.Clone()
 	}
 	return out
+}
+
+// onDelete: what deleting an entry of rel does to an entry of this list
+// that names it in field, from the delete of the list's resource on this
+// firewall (the first one present whose data says something).
+func (b *bound) onDelete(field string, rel Relation) string {
+	_, items, _ := strings.Cut(b.id, "#")
+	items, _, _ = strings.Cut(items, "@")
+	for _, id := range rel.Resources {
+		t, err := b.c.bind(id, "entries")
+		if err != nil {
+			continue
+		}
+		u := t.api.Operations["del"].Uses()
+		if u == nil {
+			continue
+		}
+		for _, r := range u.Referrers {
+			if relationKey(r.Model, r.Items) == relationKey(b.api.Model, items) && r.Field == field {
+				return r.Effect
+			}
+		}
+		if u.Refused {
+			return OnDeleteRefused
+		}
+	}
+	return ""
 }

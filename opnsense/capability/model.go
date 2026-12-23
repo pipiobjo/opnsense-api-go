@@ -190,6 +190,15 @@ const (
 // HasGap reports whether the operation carries the gap code.
 func (o *Operation) HasGap(code string) bool { return o != nil && slices.Contains(o.Gaps, code) }
 
+// Uses: the in_use statement of a delete, nil for none (also for a nil
+// operation).
+func (o *Operation) Uses() *InUse {
+	if o == nil {
+		return nil
+	}
+	return o.InUse
+}
+
 // Operation is one endpoint of a resource.
 type Operation struct {
 	Path    string   `json:"path"`
@@ -240,9 +249,35 @@ type Operation struct {
 	Takes   []string `json:"takes,omitempty"`
 	Returns []string `json:"returns,omitempty"`
 	Once    []string `json:"once,omitempty"`
-	Source  string   `json:"source"`
-	Gaps    []string `json:"gaps,omitempty"`
+	// InUse: of a delete, what becomes of the entries that name the deleted
+	// one in a relation field; nil when the data does not know.
+	InUse  *InUse   `json:"in_use,omitempty"`
+	Source string   `json:"source"`
+	Gaps   []string `json:"gaps,omitempty"`
 }
+
+// InUse: Refused, the firewall refuses the deletion while an entry not
+// handled by Referrers names the entry, and deletes nothing. Referrers:
+// lists whose referring entries the delete deletes or changes first.
+type InUse struct {
+	Refused   bool       `json:"refused,omitempty"`
+	Referrers []Referrer `json:"referrers,omitempty"`
+}
+
+// Referrer: the entries of the list Items of the model class Model whose
+// Field names the deleted entry; Effect is EffectDeleted or EffectCleared.
+type Referrer struct {
+	Model  string `json:"model"`
+	Items  string `json:"items"`
+	Field  string `json:"field"`
+	Effect string `json:"effect"`
+}
+
+// Effects of a delete on a referring entry (Referrer.Effect).
+const (
+	EffectDeleted = "deleted" // deleted with it
+	EffectCleared = "cleared" // the deleted entry is removed from its field
+)
 
 // Condition: without it the firewall refuses the operation. It is about the
 // settings Resource, or without one about the entry itself: Field has Value, or is

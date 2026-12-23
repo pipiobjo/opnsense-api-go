@@ -57,6 +57,7 @@ var duties = map[string]duty{
 	"operation.map_field":   {says: "send the values by key", tests: "TestListReadAsOneObject"},
 	"operation.id_field":    {says: "put the id into the body, not into the path", tests: "TestTemplates"},
 	"operation.replaces":    {says: "search first and refuse", tests: "TestTemplates"},
+	"operation.in_use":      {says: "say before a deletion which entries it deletes or changes with it; on a refusal show the firewall's message, which names the referring entries; replace a referred-to entry by creating the new one first", tests: "TestDeleteFollowsData TestDeleteRefused"},
 	"operation.takes":       {says: "build the path from them", tests: "TestIssuedKey"},
 	"operation.returns":     {says: "find the entry by them", tests: "TestNewEntry"},
 	"operation.once":        {says: "hand them to the caller, never log them", tests: "TestIssuedKey"},

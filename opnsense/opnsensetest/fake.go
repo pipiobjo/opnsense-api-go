@@ -961,15 +961,32 @@ func mapsWithout(m map[string]any, key string) map[string]any {
 	return out
 }
 
-// referrers: for a deletion, the entries whose relation field holds the
-// entry to delete, as OPNsense names them when it refuses the deletion
-// ("<model> - <description> {<model>.<list>.<id>}").
+// referrers: for a deletion, what the data says the firewall does with the
+// entries whose relation field holds the entry to delete (in_use of the
+// delete): entries a referrer with effect deleted names are deleted,
+// those with effect cleared lose the entry from the field (both before
+// the check, as the delete's own code does), and the remaining ones are
+// returned as OPNsense names them when it refuses the deletion ("<model>
+// - <description> {<model>.<list>.<id>}"), if the delete refuses. Without
+// a statement the deletion leaves them as they are.
 func (f *Firewall) referrers(rt route, arg string) []string {
 	if rt.op != "del" || rt.st == nil || rt.st.entries[arg] == nil {
 		return nil
 	}
+	u := rt.st.api.Operations["del"].Uses()
+	if u == nil {
+		return nil
+	}
 	model := strings.ReplaceAll(rt.st.api.Model, `\`, ".")
 	short := func(m string) string { return m[strings.LastIndex(m, `\`)+1:] }
+	effect := func(st *store, field string) string {
+		for _, r := range u.Referrers {
+			if strings.EqualFold(strings.ReplaceAll(r.Model, `\`, "."), strings.ReplaceAll(st.api.Model, `\`, ".")) && r.Items == st.api.ModelPath && r.Field == field {
+				return r.Effect
+			}
+		}
+		return ""
+	}
 	var by []string
 	for _, st := range f.res {
 		for name, fl := range st.fields {
@@ -977,9 +994,21 @@ func (f *Firewall) referrers(rt route, arg string) []string {
 				if !strings.EqualFold(rel.Source, model) || rel.Items != rt.st.api.ModelPath {
 					continue
 				}
-				for _, id := range st.order {
-					if slices.Contains(strings.Split(st.entries[id][name], ","), arg) {
-						by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", short(st.api.Model), entryName(st.entries[id], id), short(st.api.Model), st.api.ModelPath, id))
+				for _, id := range slices.Clone(st.order) {
+					held := strings.Split(st.entries[id][name], ",")
+					if !slices.Contains(held, arg) {
+						continue
+					}
+					switch effect(st, name) {
+					case capability.EffectDeleted:
+						delete(st.entries, id)
+						st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == id })
+					case capability.EffectCleared:
+						st.entries[id][name] = strings.Join(slices.DeleteFunc(held, func(x string) bool { return x == arg }), ",")
+					default:
+						if u.Refused {
+							by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", short(st.api.Model), entryName(st.entries[id], id), short(st.api.Model), st.api.ModelPath, id))
+						}
 					}
 				}
 			}

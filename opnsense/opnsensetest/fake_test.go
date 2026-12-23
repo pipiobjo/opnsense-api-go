@@ -951,6 +951,14 @@ func TestFakeRows(t *testing.T) {
 // with the gap rows-left when left, and an area a to name.
 func rowsSetup(t *testing.T, left bool) (*opnsensetest.Firewall, *opnsense.Client, string) {
 	t.Helper()
+	return rowsSetupUse(t, left, &capability.InUse{Refused: true})
+}
+
+// rowsSetupUse: rowsSetup with what deleting an area does to the networks
+// that name it (the in_use of the area's delete in every version; nil:
+// the data does not say).
+func rowsSetupUse(t *testing.T, left bool, u *capability.InUse) (*opnsensetest.Firewall, *opnsense.Client, string) {
+	t.Helper()
 	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
 	if err != nil {
 		t.Fatal(err)
@@ -971,6 +979,11 @@ func rowsSetup(t *testing.T, left bool) (*opnsensetest.Firewall, *opnsense.Clien
 		"area": {Type: "ModelRelationField", Required: true, Relations: area.Relations},
 		"kind": {Type: "OptionField", Required: true, Options: []capability.Option{{Value: "a"}, {Value: "b"}}}}}
 	res.Fields["ranges"] = []*capability.Field{ranges}
+	for _, api := range data.Docs["os-frr"].Resources["quagga/ospfsettings#areas.area"].API {
+		if del := api.Operations["del"]; del != nil {
+			del.InUse = u
+		}
+	}
 	if left {
 		for _, api := range res.API {
 			if set := api.Operations["set"]; set != nil {
@@ -1110,5 +1123,68 @@ func TestDeleteRefused(t *testing.T) {
 	}
 	if len(raised.Entries(neighbors)) != 0 || len(c2.Pending()) == 0 {
 		t.Errorf("the deletion is not saved and pending: %d entries, pending %v", len(raised.Entries(neighbors)), c2.Pending())
+	}
+}
+
+// TestDeleteFollowsData: deleting an area does to the networks that name
+// it what the data says (in_use of the delete), and Info tells the
+// network's field the same beforehand: refused, the networks deleted with
+// it, the area removed from their field, or, without a statement, the
+// area deleted and the networks left as they are.
+func TestDeleteFollowsData(t *testing.T) {
+	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := data.Docs["os-frr"].Resources[networks].API[0]
+	referrer := func(effect string) *capability.InUse {
+		return &capability.InUse{Referrers: []capability.Referrer{{Model: api.Model, Items: api.ModelPath, Field: "area", Effect: effect}}}
+	}
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name     string
+		use      *capability.InUse
+		onDelete string
+		refused  bool
+		network  string // what is left of the network: "gone", or its area
+	}{
+		{"refused", &capability.InUse{Refused: true}, opnsense.OnDeleteRefused, true, "area"},
+		{"deleted", referrer(capability.EffectDeleted), opnsense.OnDeleteDeleted, false, "gone"},
+		{"cleared", referrer(capability.EffectCleared), opnsense.OnDeleteCleared, false, ""},
+		{"another field's referrer", &capability.InUse{Refused: true, Referrers: []capability.Referrer{{Model: api.Model, Items: api.ModelPath, Field: "other", Effect: capability.EffectDeleted}}}, opnsense.OnDeleteRefused, true, "area"},
+		{"another field's referrer only", &capability.InUse{Referrers: []capability.Referrer{{Model: api.Model, Items: api.ModelPath, Field: "other", Effect: capability.EffectDeleted}}}, "", false, "area"},
+		{"no statement", nil, "", false, "area"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fw, c, a := rowsSetupUse(t, false, tc.use)
+			nets, err := c.Entries(networks)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rels := nets.Info().Fields["area"].Relations
+			if len(rels) == 0 || rels[0].OnDelete != tc.onDelete {
+				t.Errorf("Info: area relations %+v, want OnDelete %q", rels, tc.onDelete)
+			}
+			n, err := nets.Add(ctx, opnsense.Values{"area": a, "ipaddr": "192.0.2.0", "netmask": "24"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			areas, _ := c.Entries("quagga/ospfsettings#areas.area")
+			err = areas.Delete(ctx, a)
+			var refused *opnsense.ErrDeleteRefused
+			if got := errors.As(err, &refused); got != tc.refused || (!tc.refused && err != nil) {
+				t.Fatalf("delete: %v, want refused %v", err, tc.refused)
+			}
+			left := "gone"
+			if e := fw.Entries(networks)[n]; e != nil {
+				left = e["area"]
+				if left == a {
+					left = "area"
+				}
+			}
+			if left != tc.network {
+				t.Errorf("the network: %q, want %q", left, tc.network)
+			}
+		})
 	}
 }
