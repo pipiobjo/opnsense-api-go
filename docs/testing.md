@@ -355,11 +355,13 @@ Code not reached by unit tests is mostly string formatting
   failure, for `TestEveryVerifiedResource`: its resources are not tested
   in that run (the floor in `tested-floor.txt` still applies), the run
   summary names it, and its complete firmware log is kept as the artifact
-  `logs-<release>`. The tests that need os-frr fail (see above), and on a
-  `spec-pin/...` branch the job `plugins` fails, so new data is pinned in
-  `tools/ci/catalog-ref` only after a run in which every plugin
-  installed. (One such case so far, 2026-11-17, 25.7.11:
-  two plugins; the next run installed all.)
+  `logs-<release>`. The tests that need os-frr fail (see above), and the job
+  `plugins` fails on every branch, so a green run means every plugin's
+  resources ran and new data is pinned in `tools/ci/catalog-ref` only
+  after such a run. The harness tries a plugin a second time when the
+  firmware job ends without it, and says so in the log. (Cases so far:
+  2026-11-17, 25.7.11, two plugins; 2026-12-23, 26.7.11, os-shadowsocks;
+  the next run installed all each time.)
 - Business editions are not tested (no public images).
 
 ## Running the tests

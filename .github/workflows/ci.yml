@@ -297,9 +297,9 @@ jobs:
           retention-days: 14 # longer than the watchdog's 7 days
 
   # did a plugin fail to install on any VM? A test of data with missing
-  # plugins is not a full test: a warning on pushes and pull requests, a
-  # failure on a spec-pin branch, so new data is pinned only when every
-  # plugin's resources ran
+  # plugins is not a full test: a run in which a plugin did not
+  # install (after the harness's second attempt) fails everywhere, so a
+  # green run means every plugin's resources ran
   plugins:
     needs: [data, integration]
     runs-on: ubuntu-24.04
@@ -323,10 +323,7 @@ jobs:
           done
           echo "plugins not installed: ${missing:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -n "$missing" ]; then
-            case "$GITHUB_REF" in
-              refs/heads/spec-pin/*) echo "::error::new data is pinned only when every plugin installed"; exit 1 ;;
-              *) echo "::warning::plugins did not install; their resources were not tested in this run" ;;
-            esac
+            echo "::error::plugins did not install; their resources were not tested in this run"; exit 1
           fi
 
   # the one required status check of main (ruleset "main: tested"): its
