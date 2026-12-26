@@ -105,6 +105,7 @@ jobs:
           tools/ci/api-reached_test.sh
           tools/ci/pinbranch_test.sh
           tools/ci/tag_test.sh
+          tools/ci/matrix_test.sh
           tools/ci/workflows_test.sh
       # statements covered per package; fails below tools/ci/coverage-floor.txt
       - name: Coverage

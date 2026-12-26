@@ -44,7 +44,4 @@ cp "$work/catalog.json" "$OUT/"
 zstd -dc "$work/capabilities.tar.zst" | tar -C "$OUT" -xf -
 echo "catalog: release '$TAG' of $SPEC, data_id $id, checksums and attestation verified" >&2
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "capability data: \`$TAG\`, data_id \`$id\` (checksums and attestation verified)" >> "$GITHUB_STEP_SUMMARY"
-jq -c '(.frozen_series // []) as $frozen | .releases | group_by(.series)
-  | map(map(select(. as $r | any($r.compositions[]; .id == $r.current and .verified != null)))
-        | select(length > 0) | max_by(.release | split(".") | map(tonumber? // 0))
-        | {series, release, frozen: (.series as $s | $frozen | index($s) != null)})' "$OUT/catalog.json"
+bash "$(dirname "$0")/matrix.sh" "$OUT/catalog.json"

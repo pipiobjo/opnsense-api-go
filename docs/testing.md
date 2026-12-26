@@ -40,6 +40,7 @@ the data, tested without a VM only), core and plugins:
 | Recorded behaviour | `test/integration/recorded_test.go` | integration runs | the fake's assumptions, checked with raw HTTP calls that bypass the client | — |
 | Integration | `test/integration/integration_test.go` on a throwaway VM with every plugin | newest release of the newest series on every push and pull request and when the spec publishes new data; newest release of each tested (not frozen) series weekly (Monday) and before a release | the client end to end on every verified resource | resources without a verified sample; older releases of a series |
 | Integration, parallel (local only) | `tools/parallel.sh`: the same tests split over plugin groups, one fresh VM each, the core on one of them, plus one VM per release that installs every plugin together | before a push, instead of three serial VM runs | the same as the integration layer, merged per series ("Parallel local runs") | as above |
+| Test matrix | `tools/ci/matrix.sh` (the newest release of each series whose current build has a contract test result; used by `tools/ci/catalog.sh` and by the spec's `tools/chain-check.sh`), tested by `tools/ci/matrix_test.sh` (an unverified newest build, an unverified series, number order and a frozen series; dropping the verified condition makes it fail) | every push and pull request | which releases the integration tests and the provider take | — |
 
 The integration tests run only against a VM on `127.0.0.1` (C1). They
 refuse any other target.
