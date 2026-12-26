@@ -437,6 +437,13 @@ func TestFakeOffersSampled(t *testing.T) {
 		v.Gaps = append(v.Gaps, capability.GapOptionsDynamic)
 		v.Limits = &capability.Limits{Offered: true}
 	}
+	// the contract test's sample names the value (not every run's does)
+	for _, v := range data.Docs["os-frr"].Resources[areas].Verified {
+		if v.Sample == nil {
+			v.Sample = map[string]any{}
+		}
+		v.Sample["type"] = "stub"
+	}
 	_, c := setup(t, opnsensetest.Config{Data: data})
 	e, _ := c.Entries(areas)
 	ctx := context.Background()
@@ -951,7 +958,7 @@ func TestFakeRows(t *testing.T) {
 // with the gap rows-left when left, and an area a to name.
 func rowsSetup(t *testing.T, left bool) (*opnsensetest.Firewall, *opnsense.Client, string) {
 	t.Helper()
-	return rowsSetupUse(t, left, &capability.InUse{Refused: true})
+	return rowsSetupUse(t, left, areaUse(capability.FieldEffect{Field: "area", Effect: capability.EffectRefused}))
 }
 
 // rowsSetupUse: rowsSetup with what deleting an area does to the networks
@@ -1132,28 +1139,30 @@ func TestDeleteRefused(t *testing.T) {
 // it, the area removed from their field, or, without a statement, the
 // area deleted and the networks left as they are.
 func TestDeleteFollowsData(t *testing.T) {
-	data, err := capability.Load(os.DirFS("../capability/testdata/catalog"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	api := data.Docs["os-frr"].Resources[networks].API[0]
-	referrer := func(effect string) *capability.InUse {
-		return &capability.InUse{Referrers: []capability.Referrer{{Model: api.Model, Items: api.ModelPath, Field: "area", Effect: effect}}}
-	}
 	ctx := context.Background()
+	area := func(effect string) capability.FieldEffect {
+		return capability.FieldEffect{Field: "area", Effect: effect}
+	}
 	for _, tc := range []struct {
-		name     string
-		use      *capability.InUse
-		onDelete string
-		refused  bool
-		network  string // what is left of the network: "gone", or its area
+		name       string
+		use        *capability.InUse
+		onDelete   string
+		withOthers string
+		onApply    bool
+		refused    bool
+		network    string // what is left of the network: "gone", or its area
+		applied    string // after the area's apply
 	}{
-		{"refused", &capability.InUse{Refused: true}, opnsense.OnDeleteRefused, true, "area"},
-		{"deleted", referrer(capability.EffectDeleted), opnsense.OnDeleteDeleted, false, "gone"},
-		{"cleared", referrer(capability.EffectCleared), opnsense.OnDeleteCleared, false, ""},
-		{"another field's referrer", &capability.InUse{Refused: true, Referrers: []capability.Referrer{{Model: api.Model, Items: api.ModelPath, Field: "other", Effect: capability.EffectDeleted}}}, opnsense.OnDeleteRefused, true, "area"},
-		{"another field's referrer only", &capability.InUse{Referrers: []capability.Referrer{{Model: api.Model, Items: api.ModelPath, Field: "other", Effect: capability.EffectDeleted}}}, "", false, "area"},
-		{"no statement", nil, "", false, "area"},
+		{"refused", areaUse(area(capability.EffectRefused)), opnsense.OnDeleteRefused, opnsense.OnDeleteRefused, false, true, "area", "area"},
+		{"deleted", areaUse(area(capability.EffectDeleted)), opnsense.OnDeleteDeleted, opnsense.OnDeleteDeleted, false, false, "gone", "gone"},
+		{"cleared", areaUse(area(capability.EffectCleared)), opnsense.OnDeleteCleared, opnsense.OnDeleteCleared, false, false, "", ""},
+		{"kept", areaUse(area(capability.EffectKept)), opnsense.OnDeleteKept, opnsense.OnDeleteKept, false, false, "area", "area"},
+		{"refused as the only value", areaUse(capability.FieldEffect{Field: "area", Effect: capability.EffectRefused, OnlyValue: true, Otherwise: capability.EffectKept}),
+			opnsense.OnDeleteRefused, opnsense.OnDeleteKept, false, true, "area", "area"},
+		{"deleted on the apply", areaUse(capability.FieldEffect{Field: "area", Effect: capability.EffectDeleted, Apply: true}),
+			opnsense.OnDeleteDeleted, opnsense.OnDeleteDeleted, true, false, "area", "gone"},
+		{"another field only", areaUse(capability.FieldEffect{Field: "other", Effect: capability.EffectDeleted}), "", "", false, false, "area", "area"},
+		{"no statement", nil, "", "", false, false, "area", "area"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fw, c, a := rowsSetupUse(t, false, tc.use)
@@ -1162,29 +1171,50 @@ func TestDeleteFollowsData(t *testing.T) {
 				t.Fatal(err)
 			}
 			rels := nets.Info().Fields["area"].Relations
-			if len(rels) == 0 || rels[0].OnDelete != tc.onDelete {
-				t.Errorf("Info: area relations %+v, want OnDelete %q", rels, tc.onDelete)
+			if len(rels) == 0 || rels[0].OnDelete != tc.onDelete || rels[0].OnDeleteWithOthers != tc.withOthers || rels[0].OnDeleteOnApply != tc.onApply {
+				t.Errorf("Info: area relations %+v, want %q / %q / apply %v", rels, tc.onDelete, tc.withOthers, tc.onApply)
 			}
 			n, err := nets.Add(ctx, opnsense.Values{"area": a, "ipaddr": "192.0.2.0", "netmask": "24"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			areas, _ := c.Entries("quagga/ospfsettings#areas.area")
+			// without AutoApply, so an effect of the apply waits for it
+			manual, err := opnsense.New(ctx, opnsense.Config{URL: fw.URL(), Key: opnsensetest.Key, Secret: opnsensetest.Secret,
+				TLS: opnsense.TLS{PinSHA256: fw.Pin()}, Capabilities: c.Data()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			areas, _ := manual.Entries("quagga/ospfsettings#areas.area")
 			err = areas.Delete(ctx, a)
 			var refused *opnsense.ErrDeleteRefused
 			if got := errors.As(err, &refused); got != tc.refused || (!tc.refused && err != nil) {
 				t.Fatalf("delete: %v, want refused %v", err, tc.refused)
 			}
-			left := "gone"
-			if e := fw.Entries(networks)[n]; e != nil {
-				left = e["area"]
-				if left == a {
-					left = "area"
+			left := func() string {
+				if e := fw.Entries(networks)[n]; e != nil {
+					if e["area"] == a {
+						return "area"
+					}
+					return e["area"]
 				}
+				return "gone"
 			}
-			if left != tc.network {
-				t.Errorf("the network: %q, want %q", left, tc.network)
+			if got := left(); got != tc.network {
+				t.Errorf("the network: %q, want %q", got, tc.network)
+			}
+			if err := areas.Apply(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := left(); got != tc.applied {
+				t.Errorf("after the apply, the network: %q, want %q", got, tc.applied)
 			}
 		})
 	}
+}
+
+// areaUse: the in_use of an area's delete with one statement about the
+// networks' field fe.Field (model and list filled in).
+func areaUse(fe capability.FieldEffect) *capability.InUse {
+	fe.Model, fe.Items = `OPNsense\Quagga\OSPF`, "networks.network"
+	return &capability.InUse{Fields: []capability.FieldEffect{fe}}
 }

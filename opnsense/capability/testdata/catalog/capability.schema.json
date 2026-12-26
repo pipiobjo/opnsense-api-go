@@ -175,6 +175,15 @@
           "additionalProperties": {"$ref": "#/$defs/operation"}
         },
         "not_stored": {"type": "boolean", "description": "the form of a tool or an assistant, not a setting to manage: a set changes no configuration, also when it answers \"saved\"; it checks the values, and some start a run or create a job with them. The next get does not show them"},
+        "staged": {
+          "type": "object", "required": ["add_stores", "set_stores"], "additionalProperties": false,
+          "description": "writes to the entries wait for the apply endpoint before OPNsense uses them, except the fields add_stores (stored by an add) and set_stores (by a set): until the apply, other resources see a new entry with only add_stores, so a field whose options are filtered on another field of it does not offer it yet; unknown: the fields stored at once are not reviewed (both lists empty)",
+          "properties": {
+            "add_stores": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+            "set_stores": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+            "unknown": {"type": "boolean"}
+          }
+        },
         "gaps": {"$ref": "#/$defs/gaps"}
       }
     },
@@ -215,6 +224,30 @@
             "saved": {"type": "string", "description": "value that says the values were stored; absent: every other value than failed does"},
             "failed": {"type": "string", "description": "value that says they were not stored; absent: no value does"},
             "error": {"type": "string", "description": "an answer with this key, even when it is null, says that nothing was stored and why, one with key and without this that it was; saved and failed are absent then"}
+          }
+        },
+        "in_use": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "of a delete: what it does with each field that names the deleted entry through a relation",
+          "properties": {
+            "fields": {
+              "type": "array", "minItems": 1,
+              "description": "every field of the release whose relation names entries of the deleted list",
+              "items": {
+                "type": "object", "required": ["model", "field", "effect"], "additionalProperties": false,
+                "properties": {
+                  "model": {"type": "string", "minLength": 1, "description": "model class of the referring entries"},
+                  "items": {"type": "string", "minLength": 1, "description": "path of their list in the model; absent for a field of the model's settings"},
+                  "field": {"type": "string", "minLength": 1, "description": "the field that names the deleted entry, below the entry (or the model)"},
+                  "effect": {"enum": ["refused", "deleted", "cleared", "kept"], "description": "refused: while the field names it the firewall deletes nothing (HTTP 500 with an errorMessage naming the referring entries); deleted: the referring entry is deleted with it; cleared: the deleted entry is removed from the field; kept: the field keeps naming an entry that is gone"},
+                  "only_value": {"const": true, "description": "effect holds while the deleted entry is the field's only value; with others, otherwise"},
+                  "otherwise": {"enum": ["refused", "deleted", "cleared", "kept"]},
+                  "apply": {"const": true, "description": "the delete's apply does it, not the delete; until then the reference stays"}
+                }
+              }
+            },
+            "note": {"type": "string", "minLength": 1, "description": "what the delete refuses besides, not by a field"}
           }
         },
         "source": {"enum": ["base", "base-call", "signature-only"]},
@@ -267,10 +300,16 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["source", "items"],
+            "anyOf": [{"required": ["source", "items"]}, {"required": ["config"]}],
             "properties": {"source": {"type": "string"}, "items": {"type": "string"},
+              "config": {"type": "string", "description": "instead of source and items: the path of a list in the configuration that no model serves (legacy schedules, revocation lists, authentication servers)"},
+              "key": {"type": "string", "description": "the field of the entry a value names it by; absent: its id"},
+              "prefix": {"type": "string"}, "suffix": {"type": "string"},
+              "unreviewed": {"type": "string", "description": "the code form the relation was described from although nobody reviewed it; published once the contract test confirmed it"},
+              "false_passes": {"type": "boolean", "description": "a value PHP reads as false (\"\", \"0\", a missing field) passes every filter (a relation field of the model); without it a missing field reads as \"0\" and is matched"},
               "filters": {"type": "array", "items": {"type": "object", "required": ["field", "php"],
-                "properties": {"field": {"type": "string"}, "php": {"type": "string"}, "pattern": {"type": "string"}}}}}
+                "properties": {"field": {"type": "string"}, "php": {"type": "string"}, "pattern": {"type": "string"}, "unless": {"type": "string", "description": "a leading negative lookahead of php in Go regexp syntax: a value matching it fails the filter, pattern is then the rest"}}}},
+              "cache": {"type": "integer", "minimum": 1, "description": "the field offers a new entry of the list up to this many seconds after it was made (a configd action keeps its answer); a write naming it before is refused as not offered, and an entry deleted is offered as long"}}
           }
         },
         "constraints": {"type": "object", "additionalProperties": {"type": "string"}},

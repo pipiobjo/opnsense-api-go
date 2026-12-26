@@ -17,6 +17,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -270,28 +271,64 @@ type Operation struct {
 	Gaps   []string `json:"gaps,omitempty"`
 }
 
-// InUse: Refused, the firewall refuses the deletion while an entry not
-// handled by Referrers names the entry, and deletes nothing. Referrers:
-// lists whose referring entries the delete deletes or changes first.
+// InUse: what a delete does with each field that names the deleted entry
+// (Fields: every such field of the release), and Note: what it refuses
+// besides, not because of a field (a system user, a locked interface
+// assignment).
 type InUse struct {
-	Refused   bool       `json:"refused,omitempty"`
-	Referrers []Referrer `json:"referrers,omitempty"`
+	Fields []FieldEffect `json:"fields,omitempty"`
+	Note   string        `json:"note,omitempty"`
 }
 
-// Referrer: the entries of the list Items of the model class Model whose
-// Field names the deleted entry; Effect is EffectDeleted or EffectCleared.
-type Referrer struct {
-	Model  string `json:"model"`
-	Items  string `json:"items"`
-	Field  string `json:"field"`
-	Effect string `json:"effect"`
+// FieldEffect: field Field of the entries of list Items of model class
+// Model (Items "": a field of the model's settings) and what the delete
+// does to such an entry (Effect*). OnlyValue: Effect holds while the
+// deleted entry is the field's only value; with others Otherwise does.
+// Apply: the delete's apply endpoint does it; until then the reference
+// stays.
+type FieldEffect struct {
+	Model     string `json:"model"`
+	Items     string `json:"items,omitempty"`
+	Field     string `json:"field"`
+	Effect    string `json:"effect"`
+	OnlyValue bool   `json:"only_value,omitempty"`
+	Otherwise string `json:"otherwise,omitempty"`
+	Apply     bool   `json:"apply,omitempty"`
 }
 
-// Effects of a delete on a referring entry (Referrer.Effect).
+// Effects of a delete on an entry that names the deleted one
+// (FieldEffect.Effect).
 const (
+	EffectRefused = "refused" // the firewall deletes nothing while the field names it
 	EffectDeleted = "deleted" // deleted with it
 	EffectCleared = "cleared" // the deleted entry is removed from its field
+	EffectKept    = "kept"    // the field keeps naming an entry that is gone
 )
+
+// Effect: what the delete does to an entry of list items of model class
+// model whose field names the deleted entry; false when the data names no
+// such field. Class names compare as PHP does (case, dots or backslashes).
+func (u *InUse) Effect(model, items, field string) (FieldEffect, bool) {
+	if u == nil {
+		return FieldEffect{}, false
+	}
+	key := func(c string) string { return strings.ToLower(strings.ReplaceAll(c, ".", `\`)) }
+	for _, f := range u.Fields {
+		if key(f.Model) == key(model) && f.Items == items && f.Field == field {
+			return f, true
+		}
+	}
+	return FieldEffect{}, false
+}
+
+// For: the effect on an entry whose field holds values values (the
+// deleted entry among them).
+func (f FieldEffect) For(values int) string {
+	if f.OnlyValue && values > 1 {
+		return f.Otherwise
+	}
+	return f.Effect
+}
 
 // Condition: without it the firewall refuses the operation. It is about the
 // settings Resource, or without one about the entry itself: Field has Value, or is
@@ -547,8 +584,8 @@ type Option struct {
 
 // Relation names the entry list a relation field points to.
 type Relation struct {
-	Source string `json:"source"`
-	Items  string `json:"items"`
+	Source string `json:"source,omitempty"`
+	Items  string `json:"items,omitempty"`
 	// Filters: conditions an entry of the list must meet to be offered
 	// (and accepted); all of them, sorted by field.
 	Filters []Filter `json:"filters,omitempty"`
@@ -556,6 +593,18 @@ type Relation struct {
 	// passes every filter (a relation field of the model); without it a
 	// missing field reads as "0" and is matched (the interface fields).
 	FalsePasses bool `json:"false_passes,omitempty"`
+	// Config instead of Source and Items: a list of the configuration that
+	// no model serves (legacy schedules, revocation lists): no resource can
+	// create its entries. A value names an entry as Prefix + the entry's
+	// field Key + Suffix, without Key by its id (an assignment's opt1, a
+	// UUID). Cache: a new entry is offered up to this many seconds after it
+	// was made (a configd action keeps its answer); a write naming it
+	// before is refused as not offered.
+	Config string `json:"config,omitempty"`
+	Key    string `json:"key,omitempty"`
+	Prefix string `json:"prefix,omitempty"`
+	Suffix string `json:"suffix,omitempty"`
+	Cache  int    `json:"cache,omitempty"`
 }
 
 // Filter is a condition on a field of the entries a relation offers: the
@@ -1009,4 +1058,56 @@ func (s *Set) Check() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Match reports whether value passes the filter as the class that offers
+// the entries tests it; known is false when PHP has no Go form here.
+// falsePasses: the relation's FalsePasses.
+func (f Filter) Match(value string, falsePasses bool) (match, known bool) {
+	if falsePasses && (value == "" || value == "0") {
+		return true, true
+	}
+	if f.Pattern == "" {
+		return false, false
+	}
+	if f.Unless != "" {
+		re, err := regexp.Compile(f.Unless)
+		if err != nil {
+			return false, false
+		}
+		if re.MatchString(value) {
+			return false, true
+		}
+	}
+	re, err := regexp.Compile(f.Pattern)
+	if err != nil {
+		return false, false
+	}
+	return re.MatchString(value), true
+}
+
+// Admits reports whether an entry with the stored values row passes every
+// filter; a field the row lacks reads as "0" (the interface fields read a
+// missing element so). known is false when a filter that decides has no
+// Go form.
+func Admits(filters []Filter, falsePasses bool, row map[string]string) (match, known bool) {
+	for _, f := range filters {
+		v, ok := row[f.Field]
+		if !ok {
+			v = "0"
+		}
+		m, k := f.Match(v, falsePasses)
+		if !k {
+			return false, false
+		}
+		if !m {
+			return false, true
+		}
+	}
+	return true, true
+}
+
+// Admits: Admits with the relation's filters.
+func (r Relation) Admits(row map[string]string) (match, known bool) {
+	return Admits(r.Filters, r.FalsePasses, row)
 }

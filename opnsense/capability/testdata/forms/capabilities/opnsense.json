@@ -1,9 +1,9 @@
 {
   "format": 1,
   "package": "opnsense",
-  "generator": "0.40.0",
+  "generator": "0.48.0",
   "fragments": {
-    "6b7e4aecc33eea85": {
+    "0c34a32886e5c240": {
       "versions": [
         "26.1.11_10"
       ],
@@ -15,7 +15,7 @@
       ],
       "order": 23
     },
-    "869120d96a926019": {
+    "eeb645961d891abb": {
       "versions": [
         "26.7.11p3"
       ],
@@ -30,18 +30,18 @@
   },
   "select": {
     "21c193a53d484449": {
-      "26.7.11p3": "869120d96a926019"
+      "26.7.11p3": "eeb645961d891abb"
     },
     "4d647561bdab3694": {
-      "26.1.11_10": "6b7e4aecc33eea85"
+      "26.1.11_10": "0c34a32886e5c240"
     }
   },
   "resources": {
     "auth/priv": {
       "kind": "settings",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -76,8 +76,8 @@
         "groups": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "ModelRelationField",
             "base": "BaseListField",
@@ -90,7 +90,8 @@
             "relations": [
               {
                 "source": "OPNsense.Auth.Group",
-                "items": "group"
+                "items": "group",
+                "false_passes": true
               }
             ],
             "constraints": {
@@ -104,8 +105,8 @@
         "users": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "ModelRelationField",
             "base": "BaseListField",
@@ -118,7 +119,8 @@
             "relations": [
               {
                 "source": "OPNsense.Auth.User",
-                "items": "user"
+                "items": "user",
+                "false_passes": true
               }
             ],
             "constraints": {
@@ -131,11 +133,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "skipped",
           "findings": [
@@ -143,11 +145,11 @@
           ],
           "probe": "skipped"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "skipped",
           "findings": [
@@ -160,7 +162,7 @@
     "auth/user_api_key#apikey": {
       "kind": "entries",
       "in": [
-        "869120d96a926019"
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -216,6 +218,7 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {},
               "source": "base-call",
               "gaps": [
                 "no-apply-endpoint"
@@ -310,11 +313,11 @@
         ]
       },
       "verified": {
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -337,11 +340,13 @@
     "captiveportal/template#templates.template": {
       "kind": "entries",
       "in": [
-        "869120d96a926019"
+        "eeb645961d891abb"
       ],
       "api": [
         {
-          "in": "*",
+          "in": [
+            "eeb645961d891abb"
+          ],
           "model": "OPNsense\\CaptivePortal\\CaptivePortal",
           "model_path": "templates.template",
           "apply": "/api/captiveportal/service/reconfigure",
@@ -376,6 +381,16 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\CaptivePortal\\CaptivePortal",
+                    "items": "zones.zone",
+                    "field": "template",
+                    "effect": "refused"
+                  }
+                ]
+              },
               "source": "base-call"
             },
             "search": {
@@ -466,11 +481,11 @@
         ]
       },
       "verified": {
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -503,13 +518,13 @@
     "firewall/source_nat": {
       "kind": "settings",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\Firewall\\Filter",
           "wrapper": "filter",
@@ -538,7 +553,7 @@
         },
         {
           "in": [
-            "869120d96a926019"
+            "eeb645961d891abb"
           ],
           "model": "OPNsense\\Firewall\\Filter",
           "wrapper": "filter",
@@ -575,8 +590,8 @@
         "general.snat_mode": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "SNatModeField",
             "base": "BaseListField",
@@ -609,11 +624,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -633,11 +648,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -667,8 +682,8 @@
     "ids/settings": {
       "kind": "settings",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -751,7 +766,7 @@
         "general.MPMAlgo": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -773,7 +788,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -797,8 +812,8 @@
         "general.UpdateCron": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "ModelRelationField",
             "base": "BaseListField",
@@ -813,7 +828,8 @@
                     "php": "/IDS/",
                     "pattern": "IDS"
                   }
-                ]
+                ],
+                "false_passes": true
               }
             ],
             "constraints": {
@@ -901,7 +917,7 @@
         "general.divert_listeners": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -919,7 +935,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -991,7 +1007,7 @@
         "general.eveLog.quic.enable": [
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "BooleanField",
             "base": "BooleanField",
@@ -1003,8 +1019,8 @@
         "general.eveLog.tls.custom": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -1117,7 +1133,10 @@
         ],
         "general.interfaces": [
           {
-            "in": "*",
+            "in": [
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
+            ],
             "type": "InterfaceField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -1128,20 +1147,46 @@
               "ordered": false
             },
             "default": "wan",
+            "relations": [
+              {
+                "source": "OPNsense.Interfaces.NetworkInterface",
+                "items": "interface",
+                "filters": [
+                  {
+                    "field": "enable",
+                    "php": "/^(?!0).*$/",
+                    "pattern": "^.*\\n?$",
+                    "unless": "^(?:0)"
+                  },
+                  {
+                    "field": "type",
+                    "php": "/(?s)^((?!group).)*$/"
+                  },
+                  {
+                    "field": "internal_dynamic",
+                    "php": "/^0?$/",
+                    "pattern": "^0?\\n?$"
+                  }
+                ]
+              }
+            ],
             "constraints": {
               "AddParentDevices": "Y",
               "filters": "(structured)"
             },
             "limits": {
               "offered": true
-            }
+            },
+            "gaps": [
+              "references-unknown"
+            ]
           }
         ],
         "general.mode": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -1222,11 +1267,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1247,11 +1292,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1277,8 +1322,8 @@
     "ids/settings#fileTags.tag": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -1354,11 +1399,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1376,11 +1421,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1403,13 +1448,13 @@
     "ids/settings#files.file": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\IDS\\IDS",
           "model_path": "files.file",
@@ -1468,7 +1513,7 @@
         },
         {
           "in": [
-            "869120d96a926019"
+            "eeb645961d891abb"
           ],
           "model": "OPNsense\\IDS\\IDS",
           "model_path": "files.file",
@@ -1553,11 +1598,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1575,11 +1620,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -1602,14 +1647,13 @@
     "interfaces/vip_settings#vip": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85",
-            "869120d96a926019"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\Interfaces\\Vip",
           "model_path": "vip",
@@ -1645,6 +1689,190 @@
               "params": [
                 "uuids"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\DHCRelay\\DHCRelay",
+                    "items": "relays",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\OpenVPN\\OpenVPN",
+                    "items": "Instances.Instance",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Quagga\\OSPF",
+                    "items": "interfaces.interface",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Quagga\\OSPF6",
+                    "items": "interfaces.interface",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Wireguard\\Server",
+                    "items": "servers.server",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  }
+                ],
+                "note": "a CARP address is refused while an IP alias uses its VHID group"
+              },
+              "source": "base-call",
+              "gaps": [
+                "custom-logic"
+              ]
+            },
+            "get": {
+              "path": "/api/interfaces/vip_settings/getItem",
+              "methods": [
+                "GET"
+              ],
+              "params": [
+                "uuid?"
+              ],
+              "wrapper": "vip",
+              "joins": [
+                {
+                  "key": "network",
+                  "fields": [
+                    "subnet",
+                    "subnet_bits"
+                  ],
+                  "separator": "/"
+                }
+              ],
+              "source": "base-call",
+              "gaps": [
+                "custom-logic"
+              ]
+            },
+            "search": {
+              "path": "/api/interfaces/vip_settings/searchItem",
+              "methods": [
+                "GET",
+                "POST"
+              ],
+              "source": "base-call",
+              "gaps": [
+                "custom-logic"
+              ]
+            },
+            "set": {
+              "path": "/api/interfaces/vip_settings/setItem",
+              "methods": [
+                "POST"
+              ],
+              "params": [
+                "uuid"
+              ],
+              "wrapper": "vip",
+              "needs": [
+                "interface",
+                "subnet",
+                "subnet_bits"
+              ],
+              "joins": [
+                {
+                  "key": "network",
+                  "fields": [
+                    "subnet",
+                    "subnet_bits"
+                  ],
+                  "separator": "/"
+                }
+              ],
+              "source": "base-call",
+              "gaps": [
+                "custom-logic"
+              ]
+            }
+          }
+        },
+        {
+          "in": [
+            "eeb645961d891abb"
+          ],
+          "model": "OPNsense\\Interfaces\\Vip",
+          "model_path": "vip",
+          "wrapper": "vip",
+          "apply": "/api/interfaces/vip_settings/reconfigure",
+          "operations": {
+            "add": {
+              "path": "/api/interfaces/vip_settings/addItem",
+              "methods": [
+                "POST"
+              ],
+              "wrapper": "vip",
+              "joins": [
+                {
+                  "key": "network",
+                  "fields": [
+                    "subnet",
+                    "subnet_bits"
+                  ],
+                  "separator": "/"
+                }
+              ],
+              "source": "base-call",
+              "gaps": [
+                "post-processed"
+              ]
+            },
+            "del": {
+              "path": "/api/interfaces/vip_settings/delItem",
+              "methods": [
+                "POST"
+              ],
+              "params": [
+                "uuids"
+              ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\DHCRelay\\DHCRelay",
+                    "items": "relays",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Netflector\\Netflector",
+                    "field": "general.carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\OpenVPN\\OpenVPN",
+                    "items": "Instances.Instance",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Quagga\\OSPF",
+                    "items": "interfaces.interface",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Quagga\\OSPF6",
+                    "items": "interfaces.interface",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Wireguard\\Server",
+                    "items": "servers.server",
+                    "field": "carp_depend_on",
+                    "effect": "kept"
+                  }
+                ],
+                "note": "a CARP address is refused while an IP alias uses its VHID group"
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic"
@@ -1721,8 +1949,8 @@
         "address": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -1769,8 +1997,8 @@
         "descr": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "DescriptionField",
             "base": "DescriptionField",
@@ -1800,11 +2028,34 @@
         ],
         "interface": [
           {
-            "in": "*",
+            "in": [
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
+            ],
             "type": "VipInterfaceField",
             "base": "BaseListField",
             "read_shape": "select",
             "required": true,
+            "relations": [
+              {
+                "source": "OPNsense.Interfaces.NetworkInterface",
+                "items": "interface",
+                "filters": [
+                  {
+                    "field": "if",
+                    "php": "/^(?!enc0$)/",
+                    "pattern": "^",
+                    "unless": "^(?:enc0)\\n?$"
+                  },
+                  {
+                    "field": "type",
+                    "php": "/^(?!group$)/",
+                    "pattern": "^",
+                    "unless": "^(?:group)\\n?$"
+                  }
+                ]
+              }
+            ],
             "limits": {
               "offered": true
             },
@@ -1975,8 +2226,8 @@
         "vhid_txt": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -1986,11 +2237,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2002,7 +2253,7 @@
           ],
           "sample": {
             "descr": "contracttest1",
-            "interface": "lan",
+            "interface": "lo0",
             "mode": "ipalias",
             "subnet": "192.0.2.10",
             "subnet_bits": "24"
@@ -2012,23 +2263,33 @@
             "mode",
             "subnet",
             "subnet_bits"
+          ],
+          "runtime_required": [
+            "interface"
           ],
           "findings": [
             "subnet=\"\" (optional) was accepted but reads back as \"192.0.2.10\"",
             "subnet_bits=\"\" (optional) was accepted but reads back as \"24\"",
+            "mode=\"carp\": the data predicts accepted (option), the firewall rejected it",
+            "vhid=\"1\": the data predicts accepted (minimum), the firewall rejected it",
+            "mode=\"proxyarp\": the data predicts accepted (option), the firewall rejected it",
+            "vhid=\"255\": the data predicts accepted (maximum), the firewall rejected it",
             "expected (model-validation): performValidation of OPNsense\\Interfaces\\Vip checks it with other fields; a value valid on its own may be refused or changed"
           ],
           "activation": "ok",
           "activation_steps": [
             "answered"
           ],
+          "unconfirmed": {
+            "vhid": "reason not known"
+          },
           "probe": "known-gap"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2040,7 +2301,7 @@
           ],
           "sample": {
             "descr": "contracttest1",
-            "interface": "lan",
+            "interface": "lo0",
             "mode": "ipalias",
             "subnet": "192.0.2.10",
             "subnet_bits": "24"
@@ -2051,14 +2312,22 @@
             "subnet",
             "subnet_bits"
           ],
+          "runtime_required": [
+            "interface"
+          ],
           "findings": [
             "subnet=\"\": the data predicts accepted (optional), the firewall rejected it",
+            "vhid=\"1\": the data predicts accepted (minimum), the firewall rejected it",
+            "vhid=\"255\": the data predicts accepted (maximum), the firewall rejected it",
             "expected (model-validation): performValidation of OPNsense\\Interfaces\\Vip checks it with other fields; a value valid on its own may be refused or changed"
           ],
           "activation": "ok",
           "activation_steps": [
             "answered"
           ],
+          "unconfirmed": {
+            "vhid": "reason not known"
+          },
           "probe": "known-gap"
         }
       }
@@ -2066,12 +2335,15 @@
     "ipsec/connections#Connections.Connection": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
-          "in": "*",
+          "in": [
+            "0c34a32886e5c240",
+            "eeb645961d891abb"
+          ],
           "model": "OPNsense\\IPsec\\Swanctl",
           "model_path": "Connections.Connection",
           "wrapper": "connection",
@@ -2093,6 +2365,28 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "children.child",
+                    "field": "connection",
+                    "effect": "deleted"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "locals.local",
+                    "field": "connection",
+                    "effect": "deleted"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "remotes.remote",
+                    "field": "connection",
+                    "effect": "deleted"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic",
@@ -2170,8 +2464,8 @@
         "description": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "DescriptionField",
             "base": "DescriptionField",
@@ -2288,8 +2582,8 @@
         "local_ts": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -2325,7 +2619,10 @@
         ],
         "pools": [
           {
-            "in": "*",
+            "in": [
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
+            ],
             "type": "PoolsField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -2334,6 +2631,12 @@
               "separator": ",",
               "ordered": false
             },
+            "relations": [
+              {
+                "source": "OPNsense.IPsec.Swanctl",
+                "items": "Pools.Pool"
+              }
+            ],
             "limits": {
               "offered": true
             }
@@ -2342,7 +2645,7 @@
         "proposals": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "IPsecProposalField",
             "base": "BaseListField",
@@ -2363,7 +2666,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "IPsecProposalField",
             "base": "BaseListField",
@@ -2454,8 +2757,8 @@
         "remote_ts": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -2526,7 +2829,7 @@
         "version": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -2550,7 +2853,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -2578,11 +2881,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2602,11 +2905,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -2631,8 +2934,8 @@
     "monit/settings": {
       "kind": "settings",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -2674,8 +2977,8 @@
         "general.eventqueuePath": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -2701,8 +3004,8 @@
         "general.httpdAllow": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "CSVListField",
             "base": "BaseSetField",
@@ -2741,8 +3044,8 @@
         "general.httpdPassword": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -2779,8 +3082,8 @@
         "general.httpdUsername": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -2795,7 +3098,7 @@
         "general.interval": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -2813,7 +3116,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -2833,8 +3136,8 @@
         "general.logfile": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -2852,7 +3155,7 @@
         "general.mailserver": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "HostnameField",
             "base": "BaseSetField",
@@ -2876,7 +3179,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "HostnameField",
             "base": "BaseSetField",
@@ -2913,7 +3216,7 @@
         "general.mmonitTimeout": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -2931,7 +3234,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -2951,8 +3254,8 @@
         "general.mmonitUrl": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -2965,7 +3268,7 @@
         "general.password": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -2976,7 +3279,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -3080,8 +3383,8 @@
         "general.statefile": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -3099,8 +3402,8 @@
         "general.username": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "StrictTextField",
             "base": "StrictTextField",
@@ -3112,11 +3415,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3137,11 +3440,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3167,8 +3470,8 @@
     "openvpn/export#servers.server": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -3240,7 +3543,7 @@
         "hostname": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "HostnameField",
             "base": "BaseSetField",
@@ -3263,7 +3566,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "HostnameField",
             "base": "BaseSetField",
@@ -3358,11 +3661,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3380,11 +3683,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -3407,13 +3710,13 @@
     "trust/ca#ca": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\Trust\\Ca",
           "model_path": "ca",
@@ -3446,6 +3749,109 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.handle",
+                    "field": "HttpTlsTrustedCaCerts",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.reverse",
+                    "field": "ClientAuthTrustPool",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.subdomain",
+                    "field": "ClientAuthTrustPool",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Freeradius\\Eap",
+                    "field": "ca",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "frontends.frontend",
+                    "field": "ssl_clientAuthCAs",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "servers.server",
+                    "field": "sslCA",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "remotes.remote",
+                    "field": "cacerts",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "http_server",
+                    "field": "ca",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "stream_server",
+                    "field": "ca",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "upstream",
+                    "field": "tls_trusted_certificate",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\OpenVPN\\OpenVPN",
+                    "items": "Instances.Instance",
+                    "field": "ca",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Postfix\\General",
+                    "field": "ca",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Proxy\\Proxy",
+                    "field": "forward.sslcertificate",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\RadSecProxy\\RadSecProxy",
+                    "items": "tlsConfigs.tlsConfig",
+                    "field": "caCertificateRefId",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Stunnel\\Stunnel",
+                    "items": "services.service",
+                    "field": "cacert",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Trust\\Ca",
+                    "items": "ca",
+                    "field": "caref",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Trust\\Cert",
+                    "items": "cert",
+                    "field": "caref",
+                    "effect": "kept"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic",
@@ -3497,7 +3903,7 @@
         },
         {
           "in": [
-            "869120d96a926019"
+            "eeb645961d891abb"
           ],
           "model": "OPNsense\\Trust\\Ca",
           "model_path": "ca",
@@ -3530,6 +3936,133 @@
               "params": [
                 "uuids"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.handle",
+                    "field": "HttpTlsTrustedCaCerts",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.reverse",
+                    "field": "ClientAuthTrustPool",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.subdomain",
+                    "field": "ClientAuthTrustPool",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Freeradius\\Eap",
+                    "field": "ca",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "frontends.frontend",
+                    "field": "ssl_clientAuthCAs",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "servers.server",
+                    "field": "sslCA",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "remotes.remote",
+                    "field": "cacerts",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Interfaces\\Wlan",
+                    "items": "clone",
+                    "field": "wpa.wpa_eap_cacertref",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "http_server",
+                    "field": "ca",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "stream_server",
+                    "field": "ca",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "upstream",
+                    "field": "tls_trusted_certificate",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\OpenVPN\\OpenVPN",
+                    "items": "Instances.Instance",
+                    "field": "ca",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Postfix\\General",
+                    "field": "ca",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Proxy\\Proxy",
+                    "field": "forward.sslcertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\RadSecProxy\\RadSecProxy",
+                    "items": "tlsConfigs.tlsConfig",
+                    "field": "caCertificateRefId",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Stunnel\\Stunnel",
+                    "items": "services.service",
+                    "field": "cacert",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Trust\\Ca",
+                    "items": "ca",
+                    "field": "caref",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Trust\\Cert",
+                    "items": "cert",
+                    "field": "caref",
+                    "effect": "refused"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic",
@@ -3583,10 +4116,7 @@
       "fields": {
         "action": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -3612,10 +4142,28 @@
         ],
         "caref": [
           {
-            "in": "*",
+            "in": [
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
+            ],
             "type": "CertificateField",
             "base": "BaseListField",
             "read_shape": "select",
+            "relations": [
+              {
+                "source": "OPNsense.Trust.Ca",
+                "items": "ca",
+                "key": "refid",
+                "filters": [
+                  {
+                    "field": "x509_extensions",
+                    "php": "/^(?!ocsp$)/",
+                    "pattern": "^",
+                    "unless": "^(?:ocsp)\\n?$"
+                  }
+                ]
+              }
+            ],
             "constraints": {
               "type": "ca"
             },
@@ -3626,10 +4174,7 @@
         ],
         "city": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3646,10 +4191,7 @@
         ],
         "commonname": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3666,10 +4208,7 @@
         ],
         "country": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "CountryField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -3692,10 +4231,7 @@
         ],
         "crt_payload": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3706,8 +4242,8 @@
         "descr": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "DescriptionField",
             "base": "DescriptionField",
@@ -3722,10 +4258,7 @@
         ],
         "digest": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -3759,10 +4292,7 @@
         ],
         "email": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3780,7 +4310,7 @@
         "key_type": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -3830,7 +4360,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -3885,10 +4415,7 @@
         ],
         "lifetime": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -3909,10 +4436,7 @@
         ],
         "ocsp_uri": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "UrlField",
             "base": "UrlField",
             "read_shape": "string",
@@ -3927,10 +4451,7 @@
         ],
         "organization": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3947,10 +4468,7 @@
         ],
         "organizationalunit": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3975,10 +4493,7 @@
         ],
         "prv_payload": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -3998,8 +4513,8 @@
         "refid": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -4024,10 +4539,7 @@
         ],
         "state": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4062,11 +4574,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -4085,11 +4597,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -4113,13 +4625,13 @@
     "trust/cert#cert": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\Trust\\Cert",
           "model_path": "cert",
@@ -4153,6 +4665,130 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.reverse",
+                    "field": "CustomCertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\CaptivePortal\\CaptivePortal",
+                    "items": "zones.zone",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Freeradius\\Eap",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Freeradius\\Ldap",
+                    "field": "ldapcert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "frontends.frontend",
+                    "field": "ssl_certificates",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "frontends.frontend",
+                    "field": "ssl_default_certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "servers.server",
+                    "field": "sslClientCertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "locals.local",
+                    "field": "certs",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "remotes.remote",
+                    "field": "certs",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "http_server",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "stream_server",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "upstream",
+                    "field": "tls_client_certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Ntopng\\General",
+                    "field": "cert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\OpenVPN\\OpenVPN",
+                    "items": "Instances.Instance",
+                    "field": "cert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Openconnect\\General",
+                    "field": "clientcertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Postfix\\General",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\RadSecProxy\\RadSecProxy",
+                    "items": "tlsConfigs.tlsConfig",
+                    "field": "proxyCertificateRefId",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Stunnel\\Stunnel",
+                    "items": "services.service",
+                    "field": "servercert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Syslog\\Syslog",
+                    "items": "destinations.destination",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Turnserver\\Turnserver",
+                    "field": "settings.TlsCertificate",
+                    "effect": "refused"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic",
@@ -4211,7 +4847,7 @@
         },
         {
           "in": [
-            "869120d96a926019"
+            "eeb645961d891abb"
           ],
           "model": "OPNsense\\Trust\\Cert",
           "model_path": "cert",
@@ -4245,6 +4881,136 @@
               "params": [
                 "uuids"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Caddy\\Caddy",
+                    "items": "reverseproxy.reverse",
+                    "field": "CustomCertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\CaptivePortal\\CaptivePortal",
+                    "items": "zones.zone",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Freeradius\\Eap",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Freeradius\\Ldap",
+                    "field": "ldapcert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "frontends.frontend",
+                    "field": "ssl_certificates",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "frontends.frontend",
+                    "field": "ssl_default_certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\HAProxy\\HAProxy",
+                    "items": "servers.server",
+                    "field": "sslClientCertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "locals.local",
+                    "field": "certs",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\IPsec\\Swanctl",
+                    "items": "remotes.remote",
+                    "field": "certs",
+                    "effect": "refused",
+                    "only_value": true,
+                    "otherwise": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Interfaces\\Wlan",
+                    "items": "clone",
+                    "field": "wpa.wpa_eap_cltcertref",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "http_server",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "stream_server",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Nginx\\Nginx",
+                    "items": "upstream",
+                    "field": "tls_client_certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Ntopng\\General",
+                    "field": "cert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\OpenVPN\\OpenVPN",
+                    "items": "Instances.Instance",
+                    "field": "cert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Openconnect\\General",
+                    "field": "clientcertificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Postfix\\General",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\RadSecProxy\\RadSecProxy",
+                    "items": "tlsConfigs.tlsConfig",
+                    "field": "proxyCertificateRefId",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Stunnel\\Stunnel",
+                    "items": "services.service",
+                    "field": "servercert",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Syslog\\Syslog",
+                    "items": "destinations.destination",
+                    "field": "certificate",
+                    "effect": "refused"
+                  },
+                  {
+                    "model": "OPNsense\\Turnserver\\Turnserver",
+                    "field": "settings.TlsCertificate",
+                    "effect": "refused"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic",
@@ -4305,10 +5071,7 @@
       "fields": {
         "action": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4350,10 +5113,7 @@
         ],
         "altnames_dns": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4370,10 +5130,7 @@
         ],
         "altnames_email": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4390,10 +5147,7 @@
         ],
         "altnames_ip": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4410,10 +5164,7 @@
         ],
         "altnames_uri": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4430,10 +5181,28 @@
         ],
         "caref": [
           {
-            "in": "*",
+            "in": [
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
+            ],
             "type": "CertificateField",
             "base": "BaseListField",
             "read_shape": "select",
+            "relations": [
+              {
+                "source": "OPNsense.Trust.Ca",
+                "items": "ca",
+                "key": "refid",
+                "filters": [
+                  {
+                    "field": "x509_extensions",
+                    "php": "/^(?!ocsp$)/",
+                    "pattern": "^",
+                    "unless": "^(?:ocsp)\\n?$"
+                  }
+                ]
+              }
+            ],
             "constraints": {
               "type": "ca"
             },
@@ -4444,10 +5213,7 @@
         ],
         "cert_type": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4477,10 +5243,7 @@
         ],
         "city": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4497,10 +5260,7 @@
         ],
         "commonname": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4517,10 +5277,7 @@
         ],
         "country": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "CountryField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4543,10 +5300,7 @@
         ],
         "crt_payload": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4564,10 +5318,7 @@
         ],
         "csr_payload": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4578,8 +5329,8 @@
         "descr": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "DescriptionField",
             "base": "DescriptionField",
@@ -4594,10 +5345,7 @@
         ],
         "digest": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4631,10 +5379,7 @@
         ],
         "email": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4672,7 +5417,7 @@
         "key_type": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -4722,7 +5467,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "OptionField",
             "base": "BaseListField",
@@ -4777,10 +5522,7 @@
         ],
         "lifetime": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "IntegerField",
             "base": "IntegerField",
             "read_shape": "string",
@@ -4802,7 +5544,7 @@
         "ocsp_uri": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "UrlField",
             "base": "UrlField",
@@ -4816,7 +5558,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "UrlField",
             "base": "UrlField",
@@ -4832,10 +5574,7 @@
         ],
         "organization": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4852,10 +5591,7 @@
         ],
         "organizationalunit": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4872,10 +5608,7 @@
         ],
         "private_key_location": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "OptionField",
             "base": "BaseListField",
             "read_shape": "select",
@@ -4905,10 +5638,7 @@
         ],
         "prv_payload": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4919,8 +5649,8 @@
         "refid": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -4946,10 +5676,7 @@
         ],
         "state": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "TextField",
             "base": "TextField",
             "read_shape": "string",
@@ -4984,11 +5711,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5004,11 +5731,11 @@
           },
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5029,13 +5756,13 @@
     "wireguard/client#clients.client": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\Wireguard\\Client",
           "model_path": "clients.client",
@@ -5061,6 +5788,16 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Wireguard\\Server",
+                    "items": "servers.server",
+                    "field": "peers",
+                    "effect": "cleared"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic"
@@ -5119,7 +5856,7 @@
         },
         {
           "in": [
-            "869120d96a926019"
+            "eeb645961d891abb"
           ],
           "model": "OPNsense\\Wireguard\\Client",
           "model_path": "clients.client",
@@ -5145,6 +5882,16 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Wireguard\\Server",
+                    "items": "servers.server",
+                    "field": "peers",
+                    "effect": "cleared"
+                  }
+                ]
+              },
               "source": "base-call",
               "gaps": [
                 "custom-logic"
@@ -5236,8 +5983,8 @@
         "keepalive": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "IntegerField",
             "base": "IntegerField",
@@ -5270,7 +6017,7 @@
         "privkey": [
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "Base64Field",
             "base": "Base64Field",
@@ -5283,10 +6030,7 @@
         ],
         "psk": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "Base64Field",
             "base": "Base64Field",
             "read_shape": "string",
@@ -5298,10 +6042,7 @@
         ],
         "pubkey": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "Base64Field",
             "base": "Base64Field",
             "read_shape": "string",
@@ -5321,7 +6062,7 @@
         "serveraddress": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "HostnameField",
             "base": "BaseSetField",
@@ -5342,7 +6083,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "HostnameField",
             "base": "BaseSetField",
@@ -5386,8 +6127,8 @@
         "servers": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "ModelRelationField",
             "base": "BaseListField",
@@ -5401,7 +6142,8 @@
             "relations": [
               {
                 "source": "OPNsense.Wireguard.Server",
-                "items": "servers.server"
+                "items": "servers.server",
+                "false_passes": true
               }
             ],
             "constraints": {
@@ -5439,11 +6181,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5475,11 +6217,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5516,8 +6258,8 @@
     "wireguard/general": {
       "kind": "settings",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
@@ -5558,11 +6300,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5580,11 +6322,11 @@
           ],
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -5607,13 +6349,13 @@
     "wireguard/server#servers.server": {
       "kind": "entries",
       "in": [
-        "6b7e4aecc33eea85",
-        "869120d96a926019"
+        "0c34a32886e5c240",
+        "eeb645961d891abb"
       ],
       "api": [
         {
           "in": [
-            "6b7e4aecc33eea85"
+            "0c34a32886e5c240"
           ],
           "model": "OPNsense\\Wireguard\\Server",
           "model_path": "servers.server",
@@ -5642,6 +6384,27 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Diagnostics\\PacketCapture",
+                    "field": "settings.interface",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Interfaces\\Vlan",
+                    "items": "vlan",
+                    "field": "if",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Wireguard\\Client",
+                    "items": "clients.client",
+                    "field": "servers",
+                    "effect": "cleared"
+                  }
+                ]
+              },
               "source": "base-call"
             },
             "get": {
@@ -5688,7 +6451,7 @@
         },
         {
           "in": [
-            "869120d96a926019"
+            "eeb645961d891abb"
           ],
           "model": "OPNsense\\Wireguard\\Server",
           "model_path": "servers.server",
@@ -5717,6 +6480,33 @@
               "params": [
                 "uuid"
               ],
+              "in_use": {
+                "fields": [
+                  {
+                    "model": "OPNsense\\Diagnostics\\PacketCapture",
+                    "field": "settings.interface",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Interfaces\\NetworkInterface",
+                    "items": "interface",
+                    "field": "if",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Interfaces\\Vlan",
+                    "items": "vlan",
+                    "field": "if",
+                    "effect": "kept"
+                  },
+                  {
+                    "model": "OPNsense\\Wireguard\\Client",
+                    "items": "clients.client",
+                    "field": "servers",
+                    "effect": "cleared"
+                  }
+                ]
+              },
               "source": "base-call"
             },
             "get": {
@@ -5767,7 +6557,7 @@
         "allowed_ips": [
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -5776,10 +6566,26 @@
         ],
         "carp_depend_on": [
           {
-            "in": "*",
+            "in": [
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
+            ],
             "type": "VirtualIPField",
             "base": "BaseListField",
             "read_shape": "select",
+            "relations": [
+              {
+                "source": "OPNsense.Interfaces.Vip",
+                "items": "vip",
+                "filters": [
+                  {
+                    "field": "mode",
+                    "php": "/^(carp)$/",
+                    "pattern": "^(carp)\\n?$"
+                  }
+                ]
+              }
+            ],
             "constraints": {
               "key": "mvc",
               "type": "carp"
@@ -5792,8 +6598,8 @@
         "cnfFilename": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -5804,8 +6610,8 @@
         "debug": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "BooleanField",
             "base": "BooleanField",
@@ -5890,10 +6696,7 @@
         ],
         "instance": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "AutoNumberField",
             "base": "AutoNumberField",
             "read_shape": "string",
@@ -5910,8 +6713,8 @@
         "interface": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -5961,8 +6764,8 @@
         "peers": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "ModelRelationField",
             "base": "BaseListField",
@@ -5975,7 +6778,8 @@
             "relations": [
               {
                 "source": "OPNsense.Wireguard.Client",
-                "items": "clients.client"
+                "items": "clients.client",
+                "false_passes": true
               }
             ],
             "constraints": {
@@ -6002,10 +6806,7 @@
         ],
         "privkey": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "Base64Field",
             "base": "Base64Field",
             "read_shape": "string",
@@ -6018,10 +6819,7 @@
         ],
         "pubkey": [
           {
-            "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
-            ],
+            "in": "*",
             "type": "Base64Field",
             "base": "Base64Field",
             "read_shape": "string",
@@ -6034,8 +6832,8 @@
         "statFilename": [
           {
             "in": [
-              "6b7e4aecc33eea85",
-              "869120d96a926019"
+              "0c34a32886e5c240",
+              "eeb645961d891abb"
             ],
             "type": "TextField",
             "base": "TextField",
@@ -6046,7 +6844,7 @@
         "tunneladdress": [
           {
             "in": [
-              "6b7e4aecc33eea85"
+              "0c34a32886e5c240"
             ],
             "type": "NetworkField",
             "base": "BaseSetField",
@@ -6069,7 +6867,7 @@
           },
           {
             "in": [
-              "869120d96a926019"
+              "eeb645961d891abb"
             ],
             "type": "NetworkField",
             "base": "BaseSetField",
@@ -6094,11 +6892,11 @@
         ]
       },
       "verified": {
-        "6b7e4aecc33eea85": {
+        "0c34a32886e5c240": {
           "release": "26.1.11",
           "composition": "26.1.11_10~b2d8ecf78d77",
-          "generator": "0.40.0",
-          "date": "2026-12-18T09:57:21Z",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:37:16Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -6125,13 +6923,16 @@
           "activation_steps": [
             "answered"
           ],
+          "unconfirmed": {
+            "carp_depend_on": "reason not known"
+          },
           "probe": "ok"
         },
-        "869120d96a926019": {
+        "eeb645961d891abb": {
           "release": "26.7.11",
-          "composition": "26.7.11p3~09dfd288ac6b",
-          "generator": "0.40.0",
-          "date": "2026-12-18T10:01:17Z",
+          "composition": "26.7.11p3~eb5f86a2bcae",
+          "generator": "0.48.0",
+          "date": "2026-12-26T14:36:22Z",
           "read": "ok",
           "write": "ok",
           "steps": [
@@ -6158,6 +6959,9 @@
           "activation_steps": [
             "answered"
           ],
+          "unconfirmed": {
+            "carp_depend_on": "reason not known"
+          },
           "probe": "ok"
         }
       }
@@ -6167,8 +6971,8 @@
     "/api/captiveportal/service/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "service.action",
         "methods": [
@@ -6186,7 +6990,7 @@
     "/api/firewall/source_nat/apply": [
       {
         "in": [
-          "6b7e4aecc33eea85"
+          "0c34a32886e5c240"
         ],
         "kind": "custom",
         "methods": [
@@ -6202,7 +7006,7 @@
       },
       {
         "in": [
-          "869120d96a926019"
+          "eeb645961d891abb"
         ],
         "kind": "custom",
         "methods": [
@@ -6217,8 +7021,8 @@
     "/api/ids/service/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "service.action",
         "methods": [
@@ -6240,8 +7044,8 @@
     "/api/ids/service/updateRules": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "custom",
         "methods": [
@@ -6259,8 +7063,8 @@
     "/api/interfaces/vip_settings/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "custom",
         "methods": [
@@ -6275,8 +7079,8 @@
     "/api/ipsec/service/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "service.action",
         "methods": [
@@ -6293,7 +7097,7 @@
     "/api/monit/service/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85"
+          "0c34a32886e5c240"
         ],
         "kind": "service.action",
         "methods": [
@@ -6313,7 +7117,7 @@
       },
       {
         "in": [
-          "869120d96a926019"
+          "eeb645961d891abb"
         ],
         "kind": "service.action",
         "methods": [
@@ -6332,8 +7136,8 @@
     "/api/openvpn/service/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "custom",
         "methods": [
@@ -6348,8 +7152,8 @@
     "/api/wireguard/service/reconfigure": [
       {
         "in": [
-          "6b7e4aecc33eea85",
-          "869120d96a926019"
+          "0c34a32886e5c240",
+          "eeb645961d891abb"
         ],
         "kind": "service.action",
         "methods": [
@@ -6370,7 +7174,7 @@
     ]
   },
   "missing": {
-    "6b7e4aecc33eea85": {
+    "0c34a32886e5c240": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -6378,7 +7182,7 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "869120d96a926019": {
+    "eeb645961d891abb": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",

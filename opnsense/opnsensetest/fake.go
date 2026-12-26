@@ -30,9 +30,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -112,6 +112,8 @@ type Firewall struct {
 	services map[string]*service // by activation
 	actions  map[string]*capability.Action
 	apply    map[string]int
+	// onApply: effects of a deletion that its apply endpoint does (in_use apply)
+	onApply map[string][]func()
 }
 
 // store holds one resource's data: values as wire strings by field path.
@@ -125,6 +127,44 @@ type store struct {
 	entries  map[string]map[string]string
 	order    []string // entry ids in creation order
 	key      string   // the field that names the entries (Operation.Key)
+	// held: for a list whose writes wait for its apply (API.Staged), the
+	// entries as other resources see them until then: a new entry with the
+	// fields the add stores, a changed one with its old values but those
+	// the set stores, a deleted one as it was (nil: shown as written)
+	held map[string]map[string]string
+}
+
+// staged: writes to the entries wait for the apply (the data's api.staged).
+func (st *store) staged() bool { return st.api.Staged != nil }
+
+// hold records what other resources see of entry id after a write, as
+// the data says the list stores at once (stores; all of them unknown: none).
+func (st *store) hold(id string, before, after map[string]string, stores []string) {
+	if st.held == nil {
+		st.held = map[string]map[string]string{}
+	}
+	seen, ok := st.held[id]
+	if !ok {
+		seen = cloneMap(before) // nil for a new entry
+	}
+	if seen == nil {
+		seen = map[string]string{}
+	}
+	for _, k := range stores {
+		if v, ok := after[k]; ok {
+			seen[k] = v
+		}
+	}
+	st.held[id] = seen
+}
+
+// shown: entry id as other resources see it now, and whether they see it.
+func (st *store) shown(id string) (map[string]string, bool) {
+	if e, ok := st.held[id]; ok {
+		return e, true
+	}
+	e, ok := st.entries[id]
+	return e, ok
 }
 
 type route struct {
@@ -188,7 +228,7 @@ func New(t testing.TB, cfg Config) *Firewall {
 	if err != nil {
 		t.Fatalf("opnsensetest: %v", err)
 	}
-	f := &Firewall{t: t, cfg: cfg, res: map[string]*store{}, apply: map[string]int{}, services: map[string]*service{}, actions: map[string]*capability.Action{}}
+	f := &Firewall{t: t, cfg: cfg, res: map[string]*store{}, apply: map[string]int{}, onApply: map[string][]func(){}, services: map[string]*service{}, actions: map[string]*capability.Action{}}
 	lists := map[string]*store{} // model class and item path -> the store families share
 	for pkg, r := range rs.Packages {
 		doc := cfg.Data.Docs[pkg]
@@ -495,6 +535,15 @@ func (f *Firewall) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			f.apply[p]++
+			for _, do := range f.onApply[p] {
+				do()
+			}
+			delete(f.onApply, p)
+			for _, held := range f.res {
+				if held.staged() && held.api.Apply == p {
+					held.held = nil // the queued writes are stored now
+				}
+			}
 			f.activate(p)
 			reply(f.activated(p))
 			return
@@ -667,6 +716,9 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", f.next)
 			st.entries[id] = target
 			st.order = append(st.order, id)
+			if st.staged() {
+				st.hold(id, nil, target, st.api.Staged.AddStores)
+			}
 			if rt.noID {
 				return rt.saved()
 			}
@@ -677,12 +729,18 @@ func (f *Firewall) handle(rt route, arg string, body map[string]any) any {
 			if st.entries[arg] == nil {
 				st.order = append(st.order, arg)
 			}
+			if st.staged() {
+				st.hold(arg, before, target, st.api.Staged.SetStores)
+			}
 			st.entries[arg] = target
 			return rt.saved()
 		}
 	case "del":
 		if st.entries[arg] == nil {
 			return map[string]any{"result": capability.NotFound}
+		}
+		if st.staged() {
+			st.hold(arg, st.entries[arg], nil, nil) // offered until the apply
 		}
 		delete(st.entries, arg)
 		st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == arg })
@@ -763,11 +821,14 @@ func (f *Firewall) validate(st *store, v, before map[string]string, creating boo
 // offered lists the keys a select field offers now: its static options
 // when the data says they are complete, the entries of the lists it
 // relates to that pass the relation's filters (a filter without a Go
-// pattern passes: the fake cannot decide it), or the interfaces; nil if
-// the fake does not know (options
-// the firewall decides at run time, as os-tor's log levels). For the
-// select answer of a field whose values only the firewall knows
-// (certificates, configd actions) see sampled.
+// pattern passes: the fake cannot decide it; a list whose writes wait for
+// its apply as other resources see it), and for a relation to the
+// interface assignments the configured interfaces besides (the fake keeps
+// them as no entries); nil if the fake does not know (options the
+// firewall decides at run time, as os-tor's log levels, or entries of a
+// list the fake does not serve). For the select answer of a field whose
+// values only the firewall knows (certificates, configd actions) see
+// sampled.
 func (f *Firewall) offered(fl *capability.Field) []string {
 	if len(fl.Options) > 0 && fl.StaticOptions() {
 		out := make([]string, 0, len(fl.Options))
@@ -776,38 +837,61 @@ func (f *Firewall) offered(fl *capability.Field) []string {
 		}
 		return out
 	}
-	if len(fl.Relations) > 0 {
-		out := []string{}
-		for _, rel := range fl.Relations {
-			for _, st := range f.res {
-				// PHP class names are case-insensitive: the relation may name
-				// OPNsense.quagga.ospf for the model OPNsense\Quagga\OSPF
-				if !strings.EqualFold(strings.ReplaceAll(st.api.Model, `\`, "."), rel.Source) || st.api.ModelPath != rel.Items {
-					continue
+	if len(fl.Relations) == 0 {
+		if strings.Contains(fl.Type, "Interface") {
+			return f.cfg.Interfaces
+		}
+		return nil
+	}
+	var out []string
+	known := false
+	add := func(id string) {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	for _, rel := range fl.Relations {
+		if strings.EqualFold(rel.Source, "OPNsense.Interfaces.NetworkInterface") && rel.Items == "interface" {
+			known = true
+			for _, i := range f.cfg.Interfaces {
+				add(i)
+			}
+		}
+		for _, st := range f.res {
+			// PHP class names are case-insensitive: the relation may name
+			// OPNsense.quagga.ospf for the model OPNsense\Quagga\OSPF
+			if !strings.EqualFold(strings.ReplaceAll(st.api.Model, `\`, "."), rel.Source) || st.api.ModelPath != rel.Items {
+				continue
+			}
+			known = true
+			ids := slices.Clone(st.order)
+			for _, id := range slices.Sorted(maps.Keys(st.held)) {
+				if !slices.Contains(ids, id) {
+					ids = append(ids, id) // deleted, not applied yet
 				}
-				for _, id := range st.order {
-					if passes(rel.Filters, st.entries[id]) && !slices.Contains(out, id) {
-						out = append(out, id)
-					}
+			}
+			for _, id := range ids {
+				if e, _ := st.shown(id); passes(rel, e) {
+					add(id)
 				}
 			}
 		}
-		return out
 	}
-	if strings.Contains(fl.Type, "Interface") {
-		return f.cfg.Interfaces
+	if !known {
+		return nil
 	}
-	return nil
+	if out == nil {
+		out = []string{}
+	}
+	return out
 }
 
-// passes reports whether an entry passes every filter of a relation (one
-// without a Go pattern counts as passed).
-func passes(filters []capability.Filter, entry map[string]string) bool {
-	for _, x := range filters {
-		if x.Pattern == "" {
-			continue
-		}
-		if re, err := regexp.Compile(x.Pattern); err == nil && !re.MatchString(entry[x.Field]) {
+// passes reports whether an entry passes the relation's filters as
+// OPNsense tests them (capability.Admits: a missing field reads as "0");
+// a filter without a Go form counts as passed: the fake cannot decide it.
+func passes(rel capability.Relation, entry map[string]string) bool {
+	for _, x := range rel.Filters {
+		if m, known := capability.Admits([]capability.Filter{x}, rel.FalsePasses, entry); known && !m {
 			return false
 		}
 	}
@@ -963,12 +1047,14 @@ func mapsWithout(m map[string]any, key string) map[string]any {
 
 // referrers: for a deletion, what the data says the firewall does with the
 // entries whose relation field holds the entry to delete (in_use of the
-// delete): entries a referrer with effect deleted names are deleted,
-// those with effect cleared lose the entry from the field (both before
-// the check, as the delete's own code does), and the remaining ones are
-// returned as OPNsense names them when it refuses the deletion ("<model>
-// - <description> {<model>.<list>.<id>}"), if the delete refuses. Without
-// a statement the deletion leaves them as they are.
+// delete, an effect per field, the effect with other values in the field
+// where it differs): entries of a field with effect deleted are deleted,
+// those with effect cleared lose the entry from the field (before the
+// check, as the delete's own code does; with apply only when the delete's
+// apply endpoint is called), those of a field with effect refused are
+// returned as OPNsense names them when it refuses the deletion ("<model> -
+// <description> {<model>.<list>.<id>}"); kept, and fields the data does
+// not name, are left as they are.
 func (f *Firewall) referrers(rt route, arg string) []string {
 	if rt.op != "del" || rt.st == nil || rt.st.entries[arg] == nil {
 		return nil
@@ -979,19 +1065,20 @@ func (f *Firewall) referrers(rt route, arg string) []string {
 	}
 	model := strings.ReplaceAll(rt.st.api.Model, `\`, ".")
 	short := func(m string) string { return m[strings.LastIndex(m, `\`)+1:] }
-	effect := func(st *store, field string) string {
-		for _, r := range u.Referrers {
-			if strings.EqualFold(strings.ReplaceAll(r.Model, `\`, "."), strings.ReplaceAll(st.api.Model, `\`, ".")) && r.Items == st.api.ModelPath && r.Field == field {
-				return r.Effect
-			}
-		}
-		return ""
-	}
 	var by []string
+	var effects []func()
 	for _, st := range f.res {
+		items := st.api.ModelPath
+		if st.settings != nil {
+			items = ""
+		}
 		for name, fl := range st.fields {
 			for _, rel := range fl.Relations {
 				if !strings.EqualFold(rel.Source, model) || rel.Items != rt.st.api.ModelPath {
+					continue
+				}
+				fe, ok := u.Effect(st.api.Model, items, name)
+				if !ok {
 					continue
 				}
 				for _, id := range slices.Clone(st.order) {
@@ -999,19 +1086,32 @@ func (f *Firewall) referrers(rt route, arg string) []string {
 					if !slices.Contains(held, arg) {
 						continue
 					}
-					switch effect(st, name) {
+					switch fe.For(len(held)) {
+					case capability.EffectRefused:
+						by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", short(st.api.Model), entryName(st.entries[id], id), short(st.api.Model), st.api.ModelPath, id))
 					case capability.EffectDeleted:
-						delete(st.entries, id)
-						st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == id })
+						effects = append(effects, func() {
+							delete(st.entries, id)
+							st.order = slices.DeleteFunc(st.order, func(x string) bool { return x == id })
+						})
 					case capability.EffectCleared:
-						st.entries[id][name] = strings.Join(slices.DeleteFunc(held, func(x string) bool { return x == arg }), ",")
-					default:
-						if u.Refused {
-							by = append(by, fmt.Sprintf("%s - %s {%s.%s.%s}", short(st.api.Model), entryName(st.entries[id], id), short(st.api.Model), st.api.ModelPath, id))
-						}
+						effects = append(effects, func() {
+							if e := st.entries[id]; e != nil {
+								e[name] = strings.Join(slices.DeleteFunc(strings.Split(e[name], ","), func(x string) bool { return x == arg }), ",")
+							}
+						})
+					}
+					if fe.Apply && len(effects) > 0 {
+						f.onApply[rt.st.api.Apply] = append(f.onApply[rt.st.api.Apply], effects[len(effects)-1])
+						effects = effects[:len(effects)-1]
 					}
 				}
 			}
+		}
+	}
+	if len(by) == 0 {
+		for _, do := range effects {
+			do()
 		}
 	}
 	sort.Strings(by)

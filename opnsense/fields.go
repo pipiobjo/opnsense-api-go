@@ -7,9 +7,9 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pipiobjo/opnsense-api-go/opnsense/capability"
 )
@@ -134,12 +134,31 @@ type Option struct{ Value, Label, Group string }
 // serves it), and the conditions an entry must meet to be offered and
 // accepted (Filters, all of them). OnDelete: what deleting the entry the
 // field names does to the entry that names it, on this firewall's version
-// (Info only; "" when the data does not say).
+// (Info only; "" when the data does not say); OnDeleteWithOthers: the same
+// while the field names other entries too (a list field), which can
+// differ (an IPsec local naming two certificates keeps the reference to a
+// deleted one, naming only it refuses the delete); OnDeleteOnApply: the
+// delete's apply does it, until then the reference stays (the firewall
+// rules on a deleted interface assignment).
+//
+// Config instead of Source and Items: a list of the configuration no
+// model serves (revocation lists, legacy schedules); no resource creates
+// its entries. A value names an entry as Prefix + its field Key + Suffix
+// (a gateway by its name, a loopback as lo<deviceId>), without Key by its
+// id. Cache: a new entry is offered only up to this long after it was
+// made (a configd action keeps its answer): a write naming it before is
+// refused as not offered, and a consumer that creates it in the same run
+// retries until then.
 type Relation struct {
-	Source, Items string
-	Resources     []string
-	Filters       []RelationFilter
-	OnDelete      string
+	Source, Items       string
+	Config              string
+	Key, Prefix, Suffix string
+	Cache               time.Duration
+	Resources           []string
+	Filters             []RelationFilter
+	OnDelete            string
+	OnDeleteWithOthers  string
+	OnDeleteOnApply     bool
 }
 
 // What deleting the related entry does to an entry that names it
@@ -147,12 +166,16 @@ type Relation struct {
 const (
 	// OnDeleteRefused: the firewall refuses the deletion while this entry
 	// names it (ErrDeleteRefused).
-	OnDeleteRefused = "refused"
+	OnDeleteRefused = capability.EffectRefused
 	// OnDeleteDeleted: the firewall deletes this entry with it.
 	OnDeleteDeleted = capability.EffectDeleted
 	// OnDeleteCleared: the firewall removes the related entry from this
 	// field.
 	OnDeleteCleared = capability.EffectCleared
+	// OnDeleteKept: the field keeps naming an entry that is gone: it reads
+	// back empty, and the firewall can refuse a later change of this entry
+	// until the field names something that exists.
+	OnDeleteKept = capability.EffectKept
 )
 
 // RelationFilter is a condition on a field of the related entries: the
@@ -170,49 +193,26 @@ type RelationFilter struct {
 }
 
 // Match reports whether value passes the filter; known is false when the
-// filter has no Go form.
+// filter has no Go form (capability.Filter.Match).
 func (f RelationFilter) Match(value string) (match, known bool) {
-	if f.FalsePasses && (value == "" || value == "0") {
-		return true, true
-	}
-	if f.Pattern == "" {
-		return false, false
-	}
-	if f.Unless != "" {
-		re, err := regexp.Compile(f.Unless)
-		if err != nil {
-			return false, false
-		}
-		if re.MatchString(value) {
-			return false, true
-		}
-	}
-	re, err := regexp.Compile(f.Pattern)
-	if err != nil {
-		return false, false
-	}
-	return re.MatchString(value), true
+	return f.capability().Match(value, f.FalsePasses)
+}
+
+func (f RelationFilter) capability() capability.Filter {
+	return capability.Filter{Field: f.Field, PHP: f.PHP, Pattern: f.Pattern, Unless: f.Unless}
 }
 
 // Admits reports whether an entry with the stored values row passes all
 // filters of the relation; a field the row lacks reads as "0" (the
 // interface fields read a missing element so). known is false when a
-// filter that decides has no Go form.
+// filter that decides has no Go form (capability.Admits).
 func (r Relation) Admits(row map[string]string) (match, known bool) {
-	for _, f := range r.Filters {
-		v, ok := row[f.Field]
-		if !ok {
-			v = "0"
-		}
-		m, k := f.Match(v)
-		if !k {
-			return false, false
-		}
-		if !m {
-			return false, true
-		}
+	fs := make([]capability.Filter, len(r.Filters))
+	falsePasses := false
+	for i, f := range r.Filters {
+		fs[i], falsePasses = f.capability(), f.FalsePasses
 	}
-	return true, true
+	return capability.Admits(fs, falsePasses, row)
 }
 
 // relatedResources maps "<model class>#<items>" (class in lower case with
@@ -415,7 +415,9 @@ func (b *bound) info() Info {
 	for name, f := range b.res.FieldsFor(b.frag) {
 		fi := fieldInfo(name, f, runtime, b.c.related)
 		for i := range fi.Relations {
-			fi.Relations[i].OnDelete = b.onDelete(name, fi.Relations[i])
+			if fe, ok := b.onDelete(name, fi.Relations[i]); ok {
+				fi.Relations[i].OnDelete, fi.Relations[i].OnDeleteWithOthers, fi.Relations[i].OnDeleteOnApply = fe.Effect, fe.For(2), fe.Apply
+			}
 		}
 		fi.Overwritten = b.overwritten(name)
 		fi.Fixed = name == b.api.Keyed()
@@ -505,7 +507,11 @@ func fieldInfo(name string, f *capability.Field, runtime []string, related map[s
 		fi.Options = append(fi.Options, Option{Value: o.Value, Label: o.Label, Group: o.Group})
 	}
 	for _, r := range c.Relations {
-		rel := Relation{Source: r.Source, Items: r.Items, Resources: slices.Clone(related[relationKey(r.Source, r.Items)])}
+		rel := Relation{Source: r.Source, Items: r.Items, Config: r.Config, Key: r.Key, Prefix: r.Prefix, Suffix: r.Suffix,
+			Cache: time.Duration(r.Cache) * time.Second}
+		if r.Config == "" {
+			rel.Resources = slices.Clone(related[relationKey(r.Source, r.Items)])
+		}
 		for _, x := range r.Filters {
 			rel.Filters = append(rel.Filters, RelationFilter{Field: x.Field, PHP: x.PHP, Pattern: x.Pattern, Unless: x.Unless, FalsePasses: r.FalsePasses})
 		}
@@ -600,29 +606,23 @@ func cloneFields(m map[string]*capability.Field) map[string]*capability.Field {
 	return out
 }
 
-// onDelete: what deleting an entry of rel does to an entry of this list
-// that names it in field, from the delete of the list's resource on this
-// firewall (the first one present whose data says something).
-func (b *bound) onDelete(field string, rel Relation) string {
-	_, items, _ := strings.Cut(b.id, "#")
-	items, _, _ = strings.Cut(items, "@")
+// onDelete: what deleting an entry of rel does to an entry of this
+// resource that names it in field (a settings field: Items ""), from the
+// delete of the related list's resource on this firewall (the first one
+// present whose data names the field); false when none does.
+func (b *bound) onDelete(field string, rel Relation) (capability.FieldEffect, bool) {
+	items := ""
+	if _, it, ok := strings.Cut(b.id, "#"); ok {
+		items, _, _ = strings.Cut(it, "@")
+	}
 	for _, id := range rel.Resources {
 		t, err := b.c.bind(id, "entries")
 		if err != nil {
 			continue
 		}
-		u := t.api.Operations["del"].Uses()
-		if u == nil {
-			continue
-		}
-		for _, r := range u.Referrers {
-			if relationKey(r.Model, r.Items) == relationKey(b.api.Model, items) && r.Field == field {
-				return r.Effect
-			}
-		}
-		if u.Refused {
-			return OnDeleteRefused
+		if fe, ok := t.api.Operations["del"].Uses().Effect(b.api.Model, items, field); ok {
+			return fe, true
 		}
 	}
-	return ""
+	return capability.FieldEffect{}, false
 }

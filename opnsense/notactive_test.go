@@ -10,8 +10,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pipiobjo/opnsense-api-go/opnsense/capability"
+	"github.com/pipiobjo/opnsense-api-go/opnsense/opnsensetest"
 )
 
 const (
@@ -48,7 +50,7 @@ func stagedData(t *testing.T, unknown bool) *capability.Set {
 		staged = &capability.Staged{AddStores: []string{}, SetStores: []string{}, Unknown: true}
 	}
 	iface := field("InterfaceField")
-	iface[0].Base, iface[0].Limits = "BaseListField", &capability.Limits{Offered: true}
+	iface[0].Base, iface[0].ReadShape, iface[0].Limits = "BaseListField", "select", &capability.Limits{Offered: true}
 	iface[0].Relations = []capability.Relation{{Source: "OPNsense.Interfaces.NetworkInterface", Items: "interface",
 		Filters: []capability.Filter{{Field: "enable", PHP: "/^(?!0).*$/", Pattern: `^.*\n?$`, Unless: "^(?:0)"}}}}
 	core.Resources = map[string]*capability.Resource{
@@ -164,5 +166,65 @@ func TestRelationAdmits(t *testing.T) {
 		if match != c.match || ok != c.ok {
 			t.Errorf("%+v %v: %v %v, want %v %v", c.f, c.row, match, ok, c.match, c.ok)
 		}
+	}
+}
+
+// Claim: against the fake, which follows the data's api.staged, a new
+// assignment is not offered to monit until the assignments are activated
+// (ErrNotActive, also when the firewall refuses the add), and is offered
+// after Apply; a deleted one stays offered until the next Apply, as
+// OPNsense keeps it in the configuration until reconfigure.
+func TestStagedWithTheFake(t *testing.T) {
+	ctx := context.Background()
+	f, c := forms(t, opnsensetest.Config{Data: stagedData(t, false)})
+	a, svc := entries(t, c, assignments), entries(t, c, services)
+	id, err := a.Add(ctx, Values{"descr": "dmz", "if": "vtnet2", "enable": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var na *ErrNotActive
+	if err := svc.CheckOffered(ctx, Values{"interface": id}); !errors.As(err, &na) || na.Value != id {
+		t.Fatalf("before the apply: %v, want ErrNotActive", err)
+	}
+	if _, err := svc.Add(ctx, Values{"name": "svc", "interface": id}); !errors.As(err, &na) {
+		t.Errorf("add before the apply: %v, want ErrNotActive", err)
+	}
+	if err := a.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.Applied("/api/interfaces/assignment/reconfigure") == 0 {
+		t.Fatal("not applied")
+	}
+	if err := svc.CheckOffered(ctx, Values{"interface": id}); err != nil {
+		t.Errorf("after the apply: %v", err)
+	}
+	if err := a.Delete(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.CheckOffered(ctx, Values{"interface": id}); err != nil {
+		t.Errorf("deleted, not applied: %v, want still offered", err)
+	}
+	if err := a.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.CheckOffered(ctx, Values{"interface": id}); err == nil || errors.As(err, &na) {
+		t.Errorf("deleted and applied: %v, want not offered", err)
+	}
+}
+
+// Claim: Info passes on how a relation names an entry and the data's other
+// statements about it: a certificate's authority by its refid (Key); a list
+// of the configuration (Config) has no resources; a cache becomes a
+// duration.
+func TestRelationNaming(t *testing.T) {
+	_, c := forms(t, opnsensetest.Config{})
+	rels := entries(t, c, "trust/cert#cert").Info().Fields["caref"].Relations
+	if len(rels) == 0 || rels[0].Key != "refid" || len(rels[0].Resources) == 0 {
+		t.Errorf("caref: %+v, want Key refid and the authorities' resource", rels)
+	}
+	f := &capability.Field{Type: "X", Relations: []capability.Relation{{Config: "cert.crl", Key: "refid"}, {Source: "OPNsense.Routing.Gateways", Items: "gateway_item", Key: "name", Cache: 20}}}
+	got := fieldInfo("x", f, nil, map[string][]string{relationKey("OPNsense.Routing.Gateways", "gateway_item"): {"routing/settings#gateway_item"}}).Relations
+	if len(got) != 2 || got[0].Config != "cert.crl" || got[0].Resources != nil || got[1].Cache != 20*time.Second || got[1].Key != "name" || len(got[1].Resources) != 1 {
+		t.Errorf("relations %+v", got)
 	}
 }

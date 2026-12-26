@@ -1,201 +1,9 @@
 {
   "format": 1,
   "package": "opnsense",
-  "generator": "0.40.0",
+  "generator": "0.48.0",
   "fragments": {
-    "04c9434a70ec61f4": {
-      "versions": [
-        "26.7.9_3"
-      ],
-      "cores": [
-        "26.7.9_3"
-      ],
-      "releases": [
-        "26.7.9"
-      ],
-      "order": 33
-    },
-    "04f637d6817efa31": {
-      "versions": [
-        "25.7.5"
-      ],
-      "cores": [
-        "25.7.5"
-      ],
-      "releases": [
-        "25.7.5"
-      ],
-      "order": 5
-    },
-    "06a9ab1cac27d9e7": {
-      "versions": [
-        "26.7.5"
-      ],
-      "cores": [
-        "26.7.5"
-      ],
-      "releases": [
-        "26.7.5"
-      ],
-      "order": 29
-    },
-    "0775b1f5c4a97909": {
-      "versions": [
-        "26.7"
-      ],
-      "cores": [
-        "26.7"
-      ],
-      "releases": [
-        "26.7"
-      ],
-      "order": 24
-    },
-    "0799610c4c3d95e6": {
-      "versions": [
-        "26.1.10"
-      ],
-      "cores": [
-        "26.1.10"
-      ],
-      "releases": [
-        "26.1.10"
-      ],
-      "order": 22
-    },
-    "14eb62245f1f2af5": {
-      "versions": [
-        "25.7.4"
-      ],
-      "cores": [
-        "25.7.4"
-      ],
-      "releases": [
-        "25.7.4"
-      ],
-      "order": 4
-    },
-    "20dbdef4f2ba0616": {
-      "versions": [
-        "26.7.3_11"
-      ],
-      "cores": [
-        "26.7.3_11"
-      ],
-      "releases": [
-        "26.7.3"
-      ],
-      "order": 27
-    },
-    "254fc8597b7ee36d": {
-      "versions": [
-        "26.7.1_1"
-      ],
-      "cores": [
-        "26.7.1_1"
-      ],
-      "releases": [
-        "26.7.1"
-      ],
-      "order": 25
-    },
-    "32ecf1ca26d60821": {
-      "versions": [
-        "26.1.9"
-      ],
-      "cores": [
-        "26.1.9"
-      ],
-      "releases": [
-        "26.1.9"
-      ],
-      "order": 21
-    },
-    "355bbe2cf815aa0e": {
-      "versions": [
-        "26.7.2_2"
-      ],
-      "cores": [
-        "26.7.2_2"
-      ],
-      "releases": [
-        "26.7.2"
-      ],
-      "order": 26
-    },
-    "396873c8b1c4972e": {
-      "versions": [
-        "26.1.1"
-      ],
-      "cores": [
-        "26.1.1"
-      ],
-      "releases": [
-        "26.1.1"
-      ],
-      "order": 13
-    },
-    "51623f015743e674": {
-      "versions": [
-        "26.1.6_2"
-      ],
-      "cores": [
-        "26.1.6_2"
-      ],
-      "releases": [
-        "26.1.6"
-      ],
-      "order": 18
-    },
-    "5bc72826a72ab045": {
-      "versions": [
-        "25.7.8"
-      ],
-      "cores": [
-        "25.7.8"
-      ],
-      "releases": [
-        "25.7.8"
-      ],
-      "order": 8
-    },
-    "65ad2e57135b78b6": {
-      "versions": [
-        "26.7.10p2"
-      ],
-      "cores": [
-        "26.7.10p2"
-      ],
-      "releases": [
-        "26.7.10"
-      ],
-      "order": 34
-    },
-    "66944ed0d62fc951": {
-      "versions": [
-        "25.7.7_4"
-      ],
-      "cores": [
-        "25.7.7_4"
-      ],
-      "releases": [
-        "25.7.7"
-      ],
-      "order": 7
-    },
-    "6747591e79cbee51": {
-      "versions": [
-        "25.7.2"
-      ],
-      "cores": [
-        "25.7.2"
-      ],
-      "releases": [
-        "25.7.2"
-      ],
-      "order": 2
-    },
-    "6b7e4aecc33eea85": {
+    "0c34a32886e5c240": {
       "versions": [
         "26.1.11_10"
       ],
@@ -207,115 +15,7 @@
       ],
       "order": 23
     },
-    "7246a1bace5a11a6": {
-      "versions": [
-        "26.7.4_1"
-      ],
-      "cores": [
-        "26.7.4_1"
-      ],
-      "releases": [
-        "26.7.4"
-      ],
-      "order": 28
-    },
-    "744425722713bd43": {
-      "versions": [
-        "26.1.4"
-      ],
-      "cores": [
-        "26.1.4"
-      ],
-      "releases": [
-        "26.1.4"
-      ],
-      "order": 16
-    },
-    "7e543ed6bfd29017": {
-      "versions": [
-        "26.7.7"
-      ],
-      "cores": [
-        "26.7.7"
-      ],
-      "releases": [
-        "26.7.7"
-      ],
-      "order": 31
-    },
-    "869120d96a926019": {
-      "versions": [
-        "26.7.11p3"
-      ],
-      "cores": [
-        "26.7.11p3"
-      ],
-      "releases": [
-        "26.7.11"
-      ],
-      "order": 35
-    },
-    "893bdeda24ff03c5": {
-      "versions": [
-        "25.7.3_7"
-      ],
-      "cores": [
-        "25.7.3_7"
-      ],
-      "releases": [
-        "25.7.3"
-      ],
-      "order": 3
-    },
-    "8ffbdd71288559cd": {
-      "versions": [
-        "26.1_4"
-      ],
-      "cores": [
-        "26.1_4"
-      ],
-      "releases": [
-        "26.1"
-      ],
-      "order": 12
-    },
-    "943aba875d045b21": {
-      "versions": [
-        "25.7.9_7"
-      ],
-      "cores": [
-        "25.7.9_7"
-      ],
-      "releases": [
-        "25.7.9"
-      ],
-      "order": 9
-    },
-    "961b86a2aa1bd554": {
-      "versions": [
-        "26.1.5"
-      ],
-      "cores": [
-        "26.1.5"
-      ],
-      "releases": [
-        "26.1.5"
-      ],
-      "order": 17
-    },
-    "a0ff458e52b26658": {
-      "versions": [
-        "25.7.1_1"
-      ],
-      "cores": [
-        "25.7.1_1"
-      ],
-      "releases": [
-        "25.7.1"
-      ],
-      "order": 1
-    },
-    "a50b1a5f1ffb03bb": {
+    "0e36bb85f4ac9c44": {
       "versions": [
         "25.7.6"
       ],
@@ -327,31 +27,103 @@
       ],
       "order": 6
     },
-    "b142ca4f0c1264b4": {
+    "231b08b14d3f9bce": {
       "versions": [
-        "25.7"
+        "26.7"
       ],
       "cores": [
-        "25.7"
+        "26.7"
       ],
       "releases": [
-        "25.7"
+        "26.7"
       ],
-      "order": 0
+      "order": 24
     },
-    "b66f5374e91a4e1e": {
+    "244a1834449efb8d": {
       "versions": [
-        "26.1.8_5"
+        "25.7.3_7"
       ],
       "cores": [
-        "26.1.8_5"
+        "25.7.3_7"
       ],
       "releases": [
-        "26.1.8"
+        "25.7.3"
       ],
-      "order": 20
+      "order": 3
     },
-    "c1ca74054b1de438": {
+    "3cf8d4037d990a6b": {
+      "versions": [
+        "25.7.1_1"
+      ],
+      "cores": [
+        "25.7.1_1"
+      ],
+      "releases": [
+        "25.7.1"
+      ],
+      "order": 1
+    },
+    "3e8690bbe0ae96f9": {
+      "versions": [
+        "25.7.7_4"
+      ],
+      "cores": [
+        "25.7.7_4"
+      ],
+      "releases": [
+        "25.7.7"
+      ],
+      "order": 7
+    },
+    "45cdbea6e4684da2": {
+      "versions": [
+        "26.7.7"
+      ],
+      "cores": [
+        "26.7.7"
+      ],
+      "releases": [
+        "26.7.7"
+      ],
+      "order": 31
+    },
+    "49dcc72d335b66eb": {
+      "versions": [
+        "26.7.10p2"
+      ],
+      "cores": [
+        "26.7.10p2"
+      ],
+      "releases": [
+        "26.7.10"
+      ],
+      "order": 34
+    },
+    "4bb10d21d972f0a5": {
+      "versions": [
+        "25.7.4"
+      ],
+      "cores": [
+        "25.7.4"
+      ],
+      "releases": [
+        "25.7.4"
+      ],
+      "order": 4
+    },
+    "4c4f6225b594d8f7": {
+      "versions": [
+        "26.1_4"
+      ],
+      "cores": [
+        "26.1_4"
+      ],
+      "releases": [
+        "26.1"
+      ],
+      "order": 12
+    },
+    "4d17d992701fbb78": {
       "versions": [
         "26.7.8_2"
       ],
@@ -363,31 +135,43 @@
       ],
       "order": 32
     },
-    "c6de2e4f5d9ebb00": {
+    "58ec9d2c81ae5d46": {
       "versions": [
-        "25.7.11_9"
+        "25.7.5"
       ],
       "cores": [
-        "25.7.11_9"
+        "25.7.5"
       ],
       "releases": [
-        "25.7.11"
+        "25.7.5"
       ],
-      "order": 11
+      "order": 5
     },
-    "d8b7b7474ede913d": {
+    "5ad5719982350a91": {
       "versions": [
-        "26.7.6_3"
+        "26.1.9"
       ],
       "cores": [
-        "26.7.6_3"
+        "26.1.9"
       ],
       "releases": [
-        "26.7.6"
+        "26.1.9"
       ],
-      "order": 30
+      "order": 21
     },
-    "dbba9f28a9bfc15c": {
+    "5b96a5719174270e": {
+      "versions": [
+        "26.7.1_1"
+      ],
+      "cores": [
+        "26.7.1_1"
+      ],
+      "releases": [
+        "26.7.1"
+      ],
+      "order": 25
+    },
+    "8b736681a19fe240": {
       "versions": [
         "25.7.10"
       ],
@@ -399,7 +183,43 @@
       ],
       "order": 10
     },
-    "e45903f6acde4770": {
+    "99a38151dae626e1": {
+      "versions": [
+        "26.1.2_5"
+      ],
+      "cores": [
+        "26.1.2_5"
+      ],
+      "releases": [
+        "26.1.2"
+      ],
+      "order": 14
+    },
+    "9faf1d0e4ef052dc": {
+      "versions": [
+        "25.7.11_9"
+      ],
+      "cores": [
+        "25.7.11_9"
+      ],
+      "releases": [
+        "25.7.11"
+      ],
+      "order": 11
+    },
+    "a0f73bd3f91737d5": {
+      "versions": [
+        "26.1.1"
+      ],
+      "cores": [
+        "26.1.1"
+      ],
+      "releases": [
+        "26.1.1"
+      ],
+      "order": 13
+    },
+    "a12f7ef6a94812fd": {
       "versions": [
         "26.1.7_3"
       ],
@@ -411,7 +231,67 @@
       ],
       "order": 19
     },
-    "e682f8b1425f1acf": {
+    "a74e6e86fec2fc98": {
+      "versions": [
+        "25.7"
+      ],
+      "cores": [
+        "25.7"
+      ],
+      "releases": [
+        "25.7"
+      ],
+      "order": 0
+    },
+    "ac0e00ff5cf69d1c": {
+      "versions": [
+        "26.7.3_11"
+      ],
+      "cores": [
+        "26.7.3_11"
+      ],
+      "releases": [
+        "26.7.3"
+      ],
+      "order": 27
+    },
+    "b946234b1d142d0f": {
+      "versions": [
+        "26.7.9_3"
+      ],
+      "cores": [
+        "26.7.9_3"
+      ],
+      "releases": [
+        "26.7.9"
+      ],
+      "order": 33
+    },
+    "bafd811a2922d822": {
+      "versions": [
+        "25.7.8"
+      ],
+      "cores": [
+        "25.7.8"
+      ],
+      "releases": [
+        "25.7.8"
+      ],
+      "order": 8
+    },
+    "bb03efa5d3251649": {
+      "versions": [
+        "26.7.5"
+      ],
+      "cores": [
+        "26.7.5"
+      ],
+      "releases": [
+        "26.7.5"
+      ],
+      "order": 29
+    },
+    "c0fd5392deed5311": {
       "versions": [
         "26.1.3"
       ],
@@ -423,124 +303,244 @@
       ],
       "order": 15
     },
-    "f1512de86efaffdb": {
+    "c5835a4ade13bdc6": {
       "versions": [
-        "26.1.2_5"
+        "25.7.9_7"
       ],
       "cores": [
-        "26.1.2_5"
+        "25.7.9_7"
       ],
       "releases": [
-        "26.1.2"
+        "25.7.9"
       ],
-      "order": 14
+      "order": 9
+    },
+    "c6e4c6f7535ecff5": {
+      "versions": [
+        "26.1.4"
+      ],
+      "cores": [
+        "26.1.4"
+      ],
+      "releases": [
+        "26.1.4"
+      ],
+      "order": 16
+    },
+    "dd7a43b6cc731f8d": {
+      "versions": [
+        "26.1.10"
+      ],
+      "cores": [
+        "26.1.10"
+      ],
+      "releases": [
+        "26.1.10"
+      ],
+      "order": 22
+    },
+    "e2f0a7e4cbaf5344": {
+      "versions": [
+        "26.1.6_2"
+      ],
+      "cores": [
+        "26.1.6_2"
+      ],
+      "releases": [
+        "26.1.6"
+      ],
+      "order": 18
+    },
+    "e345448c35752762": {
+      "versions": [
+        "26.7.2_2"
+      ],
+      "cores": [
+        "26.7.2_2"
+      ],
+      "releases": [
+        "26.7.2"
+      ],
+      "order": 26
+    },
+    "eca4f190dbca53a5": {
+      "versions": [
+        "26.7.6_3"
+      ],
+      "cores": [
+        "26.7.6_3"
+      ],
+      "releases": [
+        "26.7.6"
+      ],
+      "order": 30
+    },
+    "ed5eabae5ab09ddd": {
+      "versions": [
+        "26.1.5"
+      ],
+      "cores": [
+        "26.1.5"
+      ],
+      "releases": [
+        "26.1.5"
+      ],
+      "order": 17
+    },
+    "eeb645961d891abb": {
+      "versions": [
+        "26.7.11p3"
+      ],
+      "cores": [
+        "26.7.11p3"
+      ],
+      "releases": [
+        "26.7.11"
+      ],
+      "order": 35
+    },
+    "f7149641cbcabdd3": {
+      "versions": [
+        "26.1.8_5"
+      ],
+      "cores": [
+        "26.1.8_5"
+      ],
+      "releases": [
+        "26.1.8"
+      ],
+      "order": 20
+    },
+    "fe24a2eb7af39838": {
+      "versions": [
+        "26.7.4_1"
+      ],
+      "cores": [
+        "26.7.4_1"
+      ],
+      "releases": [
+        "26.7.4"
+      ],
+      "order": 28
+    },
+    "ff565dcefd8c238b": {
+      "versions": [
+        "25.7.2"
+      ],
+      "cores": [
+        "25.7.2"
+      ],
+      "releases": [
+        "25.7.2"
+      ],
+      "order": 2
     }
   },
   "select": {
     "078742188aae3e0d": {
-      "26.7.2_2": "355bbe2cf815aa0e"
+      "26.7.2_2": "e345448c35752762"
     },
     "11cb8ebca58efd92": {
-      "26.1.8_5": "b66f5374e91a4e1e"
+      "26.1.8_5": "f7149641cbcabdd3"
     },
     "12d0ae12b07f4791": {
-      "25.7.4": "14eb62245f1f2af5",
-      "25.7.5": "04f637d6817efa31"
+      "25.7.4": "4bb10d21d972f0a5",
+      "25.7.5": "58ec9d2c81ae5d46"
     },
     "187644510b254167": {
-      "26.7.3_11": "20dbdef4f2ba0616"
+      "26.7.3_11": "ac0e00ff5cf69d1c"
     },
     "202646df518a20f3": {
-      "26.7.9_3": "04c9434a70ec61f4"
+      "26.7.9_3": "b946234b1d142d0f"
     },
     "21c193a53d484449": {
-      "26.7.11p3": "869120d96a926019"
+      "26.7.11p3": "eeb645961d891abb"
     },
     "2301509f63040089": {
-      "26.7.7": "7e543ed6bfd29017"
+      "26.7.7": "45cdbea6e4684da2"
     },
     "279c55528c7239de": {
-      "26.1.5": "961b86a2aa1bd554"
+      "26.1.5": "ed5eabae5ab09ddd"
     },
     "2cdfb2bf00eec080": {
-      "26.1.3": "e682f8b1425f1acf"
+      "26.1.3": "c0fd5392deed5311"
     },
     "41dfb5ba46b76440": {
-      "26.7.8_2": "c1ca74054b1de438"
+      "26.7.8_2": "4d17d992701fbb78"
     },
     "42b54c371eac4015": {
-      "25.7.2": "6747591e79cbee51"
+      "25.7.2": "ff565dcefd8c238b"
     },
     "4a6e96749f8fb702": {
-      "25.7.8": "5bc72826a72ab045",
-      "25.7.9_7": "943aba875d045b21"
+      "25.7.8": "bafd811a2922d822",
+      "25.7.9_7": "c5835a4ade13bdc6"
     },
     "4d647561bdab3694": {
-      "26.1.11_10": "6b7e4aecc33eea85"
+      "26.1.11_10": "0c34a32886e5c240"
     },
     "50882f77edf4d39f": {
-      "25.7.11_9": "c6de2e4f5d9ebb00"
+      "25.7.11_9": "9faf1d0e4ef052dc"
     },
     "5caa907aee1751f4": {
-      "26.1.4": "744425722713bd43"
+      "26.1.4": "c6e4c6f7535ecff5"
     },
     "5d097064564e80a8": {
-      "26.1.2_5": "f1512de86efaffdb"
+      "26.1.2_5": "99a38151dae626e1"
     },
     "66753245e19a53e4": {
-      "25.7": "b142ca4f0c1264b4"
+      "25.7": "a74e6e86fec2fc98"
     },
     "89ca37876ce68bbc": {
-      "26.1.7_3": "e45903f6acde4770"
+      "26.1.7_3": "a12f7ef6a94812fd"
     },
     "920a8cc5ec22c002": {
-      "26.1.10": "0799610c4c3d95e6"
+      "26.1.10": "dd7a43b6cc731f8d"
     },
     "92fcc2e17da81ec0": {
-      "25.7.7_4": "66944ed0d62fc951"
+      "25.7.7_4": "3e8690bbe0ae96f9"
     },
     "a015ababc3dc62f7": {
-      "26.7.4_1": "7246a1bace5a11a6",
-      "26.7.5": "06a9ab1cac27d9e7"
+      "26.7.4_1": "fe24a2eb7af39838",
+      "26.7.5": "bb03efa5d3251649"
     },
     "a2f9038ac70b5a2d": {
-      "25.7.6": "a50b1a5f1ffb03bb"
+      "25.7.6": "0e36bb85f4ac9c44"
     },
     "af3a92ab04275df6": {
-      "26.1.1": "396873c8b1c4972e"
+      "26.1.1": "a0f73bd3f91737d5"
     },
     "b116a884f873630c": {
-      "25.7.10": "dbba9f28a9bfc15c"
+      "25.7.10": "8b736681a19fe240"
     },
     "b2bfeed577d51ad4": {
-      "26.1.6_2": "51623f015743e674"
+      "26.1.6_2": "e2f0a7e4cbaf5344"
     },
     "c929a88f30741d35": {
-      "26.7.6_3": "d8b7b7474ede913d"
+      "26.7.6_3": "eca4f190dbca53a5"
     },
     "d058a1cbb699d5f2": {
-      "26.1.9": "32ecf1ca26d60821"
+      "26.1.9": "5ad5719982350a91"
     },
     "d34a504359f896df": {
-      "26.7.10p2": "65ad2e57135b78b6"
+      "26.7.10p2": "49dcc72d335b66eb"
     },
     "d94154803d77b7eb": {
-      "25.7.3_7": "893bdeda24ff03c5"
+      "25.7.3_7": "244a1834449efb8d"
     },
     "e904592c4b6dba8a": {
-      "26.1_4": "8ffbdd71288559cd"
+      "26.1_4": "4c4f6225b594d8f7"
     },
     "f5d60bd17928b55b": {
-      "25.7.1_1": "a0ff458e52b26658"
+      "25.7.1_1": "3cf8d4037d990a6b"
     },
     "fffbce6b2af8e188": {
-      "26.7": "0775b1f5c4a97909",
-      "26.7.1_1": "254fc8597b7ee36d"
+      "26.7": "231b08b14d3f9bce",
+      "26.7.1_1": "5b96a5719174270e"
     }
   },
   "resources": {},
   "missing": {
-    "04c9434a70ec61f4": {
+    "0c34a32886e5c240": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -548,14 +548,16 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "04f637d6817efa31": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
+    "0e36bb85f4ac9c44": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
     },
-    "06a9ab1cac27d9e7": {
+    "231b08b14d3f9bce": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -563,7 +565,34 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "0775b1f5c4a97909": {
+    "244a1834449efb8d": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
+    },
+    "3cf8d4037d990a6b": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
+    },
+    "3e8690bbe0ae96f9": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
+    },
+    "45cdbea6e4684da2": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -571,7 +600,7 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "0799610c4c3d95e6": {
+    "49dcc72d335b66eb": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -579,14 +608,23 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "14eb62245f1f2af5": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
+    "4bb10d21d972f0a5": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
     },
-    "20dbdef4f2ba0616": {
+    "4c4f6225b594d8f7": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "4d17d992701fbb78": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -594,7 +632,16 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "254fc8597b7ee36d": {
+    "58ec9d2c81ae5d46": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
+    },
+    "5ad5719982350a91": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -602,7 +649,7 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "32ecf1ca26d60821": {
+    "5b96a5719174270e": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -610,7 +657,35 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "355bbe2cf815aa0e": {
+    "8b736681a19fe240": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "99a38151dae626e1": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "9faf1d0e4ef052dc": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "a0f73bd3f91737d5": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "a12f7ef6a94812fd": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -618,29 +693,16 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "396873c8b1c4972e": {
+    "a74e6e86fec2fc98": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
     },
-    "51623f015743e674": {
-      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
-      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
-      "call /api/diagnostics/ping/start": "starts a run of the tool",
-      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
-      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
-    },
-    "5bc72826a72ab045": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "65ad2e57135b78b6": {
+    "ac0e00ff5cf69d1c": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -648,21 +710,7 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "66944ed0d62fc951": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "6747591e79cbee51": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "6b7e4aecc33eea85": {
+    "b946234b1d142d0f": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -670,7 +718,16 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "7246a1bace5a11a6": {
+    "bafd811a2922d822": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
+    },
+    "bb03efa5d3251649": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -678,14 +735,29 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "744425722713bd43": {
+    "c0fd5392deed5311": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "7e543ed6bfd29017": {
+    "c5835a4ade13bdc6": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
+    },
+    "c6e4c6f7535ecff5": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "dd7a43b6cc731f8d": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -693,7 +765,39 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "869120d96a926019": {
+    "e2f0a7e4cbaf5344": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "e345448c35752762": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "eca4f190dbca53a5": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "ed5eabae5ab09ddd": {
+      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
+      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
+      "call /api/diagnostics/ping/start": "starts a run of the tool",
+      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
+      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+    },
+    "eeb645961d891abb": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -702,28 +806,7 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "893bdeda24ff03c5": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "8ffbdd71288559cd": {
-      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
-      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
-      "call /api/diagnostics/ping/start": "starts a run of the tool",
-      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
-    },
-    "943aba875d045b21": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "961b86a2aa1bd554": {
+    "f7149641cbcabdd3": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -731,28 +814,7 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "a0ff458e52b26658": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "a50b1a5f1ffb03bb": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "b142ca4f0c1264b4": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "b66f5374e91a4e1e": {
+    "fe24a2eb7af39838": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
@@ -760,57 +822,14 @@
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
       "call /api/syslog/service/reset": "a button of its own: deletes the logs"
     },
-    "c1ca74054b1de438": {
-      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
-      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
-      "call /api/diagnostics/ping/start": "starts a run of the tool",
-      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
-      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
-    },
-    "c6de2e4f5d9ebb00": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "d8b7b7474ede913d": {
-      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
-      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
-      "call /api/diagnostics/ping/start": "starts a run of the tool",
-      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
-      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
-    },
-    "dbba9f28a9bfc15c": {
-      "list OPNsense\\CaptivePortal\\CaptivePortal templates.template": "reason not known",
-      "list OPNsense\\IDS\\IDS fileTags.tag": "reason not known",
-      "list OPNsense\\IDS\\IDS files.file": "reason not known",
-      "list OPNsense\\OpenVPN\\Export servers.server": "reason not known",
-      "settings OPNsense\\Diagnostics\\Netflow": "reason not known"
-    },
-    "e45903f6acde4770": {
-      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
-      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
-      "call /api/diagnostics/ping/start": "starts a run of the tool",
-      "call /api/firewall/alias/update": "a button of its own: downloads the GeoIP and bogon lists again",
-      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
-    },
-    "e682f8b1425f1acf": {
+    "ff565dcefd8c238b": {
       "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
       "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
       "call /api/diagnostics/ping/start": "starts a run of the tool",
       "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
-    },
-    "f1512de86efaffdb": {
-      "call /api/core/initial_setup/configure": "applies the setup assistant, a tool",
-      "call /api/diagnostics/packet_capture/start": "starts a run of the tool",
-      "call /api/diagnostics/ping/start": "starts a run of the tool",
-      "call /api/ids/service/reloadRules": "part of reconfigure, which is linked",
-      "call /api/syslog/service/reset": "a button of its own: deletes the logs"
+      "call /api/kea/dhcpv6/uploadReservations": "reason not known",
+      "call /api/syslog/service/reset": "a button of its own: deletes the logs",
+      "list OPNsense\\IDS\\IDS files.file": "reason not known"
     }
   }
 }
