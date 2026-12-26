@@ -151,6 +151,7 @@ func TestRelationResource(t *testing.T) {
 	for _, f := range res[networks].Fields["area"] {
 		for i := range f.Relations {
 			f.Relations[i].Filters = []capability.Filter{{Field: "type", PHP: "/^[Ss]tub/", Pattern: "^[Ss]tub"}, {Field: "id", PHP: "/^(?!0)/"}}
+			f.Relations[i].FalsePasses = true // a relation field of the model
 		}
 	}
 	list, err := Schemas(s)
@@ -177,7 +178,9 @@ func TestRelationResource(t *testing.T) {
 			{rel[0].Filters[0], "nssa-stub", false, true},
 			{rel[0].Filters[0], "", true, true},
 			{rel[0].Filters[0], "0", true, true},
-			{RelationFilter{}, "", true, true},
+			{RelationFilter{FalsePasses: true}, "", true, true},
+			{RelationFilter{Field: "type", PHP: "/^[Ss]tub/", Pattern: "^[Ss]tub"}, "", false, true}, // an interface field's: matched
+			{RelationFilter{}, "", false, false},
 			{rel[0].Filters[1], "1", false, false},
 			{RelationFilter{Pattern: "("}, "x", false, false},
 		} {

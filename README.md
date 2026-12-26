@@ -103,6 +103,7 @@ compared at all and are refused).
 | Field not in this version (or misspelled) | `*ErrFieldNotAvailable` with the versions that have it; nothing is sent |
 | Wrong type; value not in a complete option list; a field the firewall sets itself (`server_set`) or the endpoint sets (`forced`, `computed`); a field the firewall does not store (`volatile`) | `*ErrInvalid`; nothing is sent |
 | Firewall rejects the values (including missing required ones) | `*ErrValidation` with the firewall's message per field in `Fields`; `Error()` names the fields only, since OPNsense's messages often quote the value |
+| A value names an entry that is saved but not active yet (an interface assignment added and not reconfigured, which monit's interface offers only once its `enable` is stored) | `*ErrNotActive` with the entry, its resource, the apply endpoint and the fields the apply stores: from `CheckOffered` instead of the plain `*ErrInvalid`, and joined to the `*ErrValidation` of a refused `Add` or `Set`. Activate that resource first (`Entries.Apply`) |
 | Firewall says "saved" but reads back differently | `*ErrNotApplied`; `Diffs` holds the sent and read values, `Error()` only the field names, since values may be secrets (after `Add` the ID is returned too: the entry exists). A value stored converted as the data describes (`FieldInfo.Write`, `Case`) is no difference. Each difference carries a `Cause` from the capability data: `custom-write` (the field's type converts values on write in a way the data does not describe), `custom-save` (the firewall stores the resource through its own code, which may drop values that do not apply to the rest of the entry), or empty (unexplained). It stays an error either way. Not compared: write-only fields (passwords; the firewall never returns them) and fields the endpoint stores in another form (`transformed`, e.g. base64): for these only an empty read-back is reported |
 | `Toggle` | the entry is read again; if `enabled` did not change, `*ErrNotApplied` |
 | Entry does not exist | `ErrNotFound`. `Get`, `Set`, `Toggle` and the confirmation of `Delete` check existence first, because OPNsense's `set` would create a new entry under an unknown ID. One read of the entry decides where the controller answers an unknown ID with `[]`; the client measures that once per entry list (with an ID no entry has). Controllers that answer it with a blank template instead (some plugins) are checked through the search |
@@ -214,8 +215,16 @@ An entry the same plan creates is not offered before it exists. To create
 the entry a reference needs, `FieldInfo.Relations` names the resources
 that serve the related list (one per type for a family of entries, such
 as Bind's domain types) and the filters an entry must pass to be offered
-(`RelationFilter.Match`; a filter whose PHP expression has no Go form
-cannot be decided locally).
+(`RelationFilter.Match`, `Relation.Admits` for a whole entry: a field the
+entry lacks reads as "0", and only a relation field of the model lets a
+value PHP reads as false pass, `RelationFilter.FalsePasses`; a filter whose
+PHP expression has no Go form cannot be decided locally).
+Some resources hold back writes until they are activated (`Info().Staged`:
+the interface assignments store a new entry's device and description at
+once and the rest on `reconfigure`). A field that offers their entries only
+with such a field (monit's interface: `enable`) does not offer a new one
+before; `CheckOffered` and a refused write then return `*ErrNotActive`,
+which names the entry and the apply endpoint: activate first.
 Some fields store their value converted: trimmed or in lower case
 (`FieldInfo.Write`, from the field class's `setValue`), in lower or upper
 case (`FieldInfo.Case`, from the model's `ChangeCase`). `Check` checks the

@@ -158,27 +158,61 @@ const (
 // RelationFilter is a condition on a field of the related entries: the
 // field's stored value (a list joined by its separator) must match PHP,
 // the model's expression. Pattern is the same test in Go regexp syntax,
-// "" when PHP has no Go equivalent (a lookahead): then Match cannot
-// decide.
-type RelationFilter struct{ Field, PHP, Pattern string }
+// "" when PHP has no Go equivalent: then Match cannot decide; Unless, a
+// leading negative lookahead of PHP (^(?!A)B), which the value must not
+// match. FalsePasses: a value PHP reads as false ("", "0", a missing
+// field) passes, as in a relation field of the model, whose class tests
+// `!preg_match(...) && $fieldData != null`; without it (the interface
+// fields) such a value is matched like any other.
+type RelationFilter struct {
+	Field, PHP, Pattern, Unless string
+	FalsePasses                 bool
+}
 
 // Match reports whether value passes the filter; known is false when the
-// filter has no Go form. A value PHP reads as false ("" or "0", also a
-// missing field) passes every filter: OPNsense tests
-// `!preg_match(...) && $fieldData != null`, and PHP compares null loosely
-// as a boolean.
+// filter has no Go form.
 func (f RelationFilter) Match(value string) (match, known bool) {
-	if value == "" || value == "0" {
+	if f.FalsePasses && (value == "" || value == "0") {
 		return true, true
 	}
 	if f.Pattern == "" {
 		return false, false
+	}
+	if f.Unless != "" {
+		re, err := regexp.Compile(f.Unless)
+		if err != nil {
+			return false, false
+		}
+		if re.MatchString(value) {
+			return false, true
+		}
 	}
 	re, err := regexp.Compile(f.Pattern)
 	if err != nil {
 		return false, false
 	}
 	return re.MatchString(value), true
+}
+
+// Admits reports whether an entry with the stored values row passes all
+// filters of the relation; a field the row lacks reads as "0" (the
+// interface fields read a missing element so). known is false when a
+// filter that decides has no Go form.
+func (r Relation) Admits(row map[string]string) (match, known bool) {
+	for _, f := range r.Filters {
+		v, ok := row[f.Field]
+		if !ok {
+			v = "0"
+		}
+		m, k := f.Match(v)
+		if !k {
+			return false, false
+		}
+		if !m {
+			return false, true
+		}
+	}
+	return true, true
 }
 
 // relatedResources maps "<model class>#<items>" (class in lower case with
@@ -304,7 +338,20 @@ type Info struct {
 	// NotStored: the form of a tool or an assistant, no setting: writes are
 	// refused (ErrNotStored), and Resources and Schemas leave it out.
 	NotStored bool
-	Fields    map[string]FieldInfo
+	// Staged: writes to the entries wait for Apply before OPNsense uses them
+	// (the interface assignments): until then other resources do not offer a
+	// new entry where they filter on a field the apply stores (ErrNotActive);
+	// nil for most resources.
+	Staged *Staged
+	Fields map[string]FieldInfo
+}
+
+// Staged: the fields a write of a staged resource stores at once, by an add
+// (AddStores) and by a set (SetStores); the rest waits for the apply.
+// Unknown: not reviewed for this version, both empty.
+type Staged struct {
+	AddStores, SetStores []string
+	Unknown              bool
 }
 
 // Unconfirmed names the given fields no test wrote and read back, with the
@@ -354,6 +401,9 @@ func (b *bound) info() Info {
 		ApplyMore: slices.Clone(b.api.ApplyMore), Updatable: b.api.Operations["set"] != nil, OutsideData: b.readOnly != "",
 		NotStored: b.api.NotStored, Addable: b.api.Operations["add"] != nil,
 		Fields: map[string]FieldInfo{}}
+	if s := b.api.Staged; s != nil {
+		in.Staged = &Staged{AddStores: slices.Clone(s.AddStores), SetStores: slices.Clone(s.SetStores), Unknown: s.Unknown}
+	}
 	if b.c.cfg.ReadOnly {
 		in.ReadOnly = readOnlyModeReason
 	}
@@ -457,7 +507,7 @@ func fieldInfo(name string, f *capability.Field, runtime []string, related map[s
 	for _, r := range c.Relations {
 		rel := Relation{Source: r.Source, Items: r.Items, Resources: slices.Clone(related[relationKey(r.Source, r.Items)])}
 		for _, x := range r.Filters {
-			rel.Filters = append(rel.Filters, RelationFilter{Field: x.Field, PHP: x.PHP, Pattern: x.Pattern})
+			rel.Filters = append(rel.Filters, RelationFilter{Field: x.Field, PHP: x.PHP, Pattern: x.Pattern, Unless: x.Unless, FalsePasses: r.FalsePasses})
 		}
 		fi.Relations = append(fi.Relations, rel)
 	}

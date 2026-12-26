@@ -148,10 +148,24 @@ type API struct {
 	// assistant, diagnostics). OPNsense keeps it in memory only: a set
 	// changes no configuration, also when it answers "saved".
 	NotStored bool `json:"not_stored,omitempty"`
+	// Staged: writes to the entries wait for Apply before OPNsense uses
+	// them (the interface assignments); nil for most resources.
+	Staged *Staged `json:"staged,omitempty"`
 	// Gaps of the stored data as a whole; "custom-save": the model saves
 	// through its own code, or the entries are converted on the way, so
 	// values may be changed or dropped depending on other fields.
 	Gaps []string `json:"gaps,omitempty"`
+}
+
+// Staged: writes to the entries of a resource wait for its apply endpoint,
+// except the fields AddStores (stored by an add) and SetStores (by a set).
+// Until the apply, other resources see a new entry with only AddStores: a
+// field whose relation filters on another field of it does not offer it
+// yet. Unknown: the fields stored at once are not reviewed (both empty).
+type Staged struct {
+	AddStores []string `json:"add_stores"`
+	SetStores []string `json:"set_stores"`
+	Unknown   bool     `json:"unknown,omitempty"`
 }
 
 // Keyed is the field that names the entries of a list that belongs to the
@@ -538,16 +552,22 @@ type Relation struct {
 	// Filters: conditions an entry of the list must meet to be offered
 	// (and accepted); all of them, sorted by field.
 	Filters []Filter `json:"filters,omitempty"`
+	// FalsePasses: a value PHP reads as false ("", "0", a missing field)
+	// passes every filter (a relation field of the model); without it a
+	// missing field reads as "0" and is matched (the interface fields).
+	FalsePasses bool `json:"false_passes,omitempty"`
 }
 
 // Filter is a condition on a field of the entries a relation offers: the
 // field's value must match the model's PCRE (PHP). Pattern is the same
-// test in Go regexp syntax ("" when PHP has no Go equivalent, such as a
-// lookahead): an unanchored search, as preg_match does.
+// test in Go regexp syntax ("" when PHP has no Go equivalent): an
+// unanchored search, as preg_match does; Unless, a leading negative
+// lookahead of PHP (^(?!A)B), which a matching value must not match.
 type Filter struct {
 	Field   string `json:"field"`
 	PHP     string `json:"php"`
 	Pattern string `json:"pattern,omitempty"`
+	Unless  string `json:"unless,omitempty"`
 }
 
 // Action is an endpoint that is not a resource operation.

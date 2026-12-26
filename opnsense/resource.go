@@ -160,7 +160,7 @@ func (e *Entries) add(ctx context.Context, v Values) (string, map[string]string,
 	}
 	once := issued(op, resp)
 	if err := b.result(resp, op.Answer, "add", ""); err != nil {
-		return "", once, err
+		return "", once, b.withNotActive(ctx, err, sent)
 	}
 	b.c.markPending(b.activation())
 	id, _ := resp["uuid"].(string)
@@ -249,7 +249,7 @@ func (e *Entries) Set(ctx context.Context, id string, v Values) error {
 		return err
 	}
 	if err := b.result(resp, op.Answer, "set", id); err != nil {
-		return err
+		return b.withNotActive(ctx, err, sent)
 	}
 	b.c.markPending(b.activation())
 	rb := b.readBack(ctx, id, sent, op)
@@ -532,7 +532,7 @@ func (s *Settings) Set(ctx context.Context, v Values) error {
 		return err
 	}
 	if err := b.result(resp, op.Answer, "set", ""); err != nil {
-		return err
+		return b.withNotActive(ctx, err, sent)
 	}
 	b.c.markPending(b.activation())
 	rb := b.readBack(ctx, "", sent, op)

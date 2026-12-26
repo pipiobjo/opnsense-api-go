@@ -5,6 +5,7 @@ package opnsense
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -91,6 +92,7 @@ func (b *bound) checkOffered(ctx context.Context, v Values) error {
 		return err
 	}
 	problems := map[string]string{}
+	var inactive []error
 	for _, name := range names {
 		f := b.res.FieldFor(name, b.frag)
 		s, err := f.Encode(v[name])
@@ -108,11 +110,16 @@ func (b *bound) checkOffered(ctx context.Context, v Values) error {
 			}
 		}
 		if err := f.CheckOffered(s, keys); err != nil {
-			problems[name] = err.Error()
+			// a saved entry that is not active yet: say so instead
+			if na := b.notActive(ctx, name, s); len(na) > 0 {
+				inactive = append(inactive, na...)
+			} else {
+				problems[name] = err.Error()
+			}
 		}
 	}
 	if len(problems) > 0 {
-		return &ErrInvalid{Resource: b.id, Problems: problems}
+		inactive = append([]error{&ErrInvalid{Resource: b.id, Problems: problems}}, inactive...)
 	}
-	return nil
+	return errors.Join(inactive...)
 }
