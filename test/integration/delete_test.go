@@ -19,9 +19,11 @@ import (
 // deletion), so Delete reports ErrDeleteRefused naming the reservation,
 // the subnet stays and nothing is pending; once the reservation is gone
 // the subnet is deleted.
-// The data must say so (the reservation's subnet: OnDelete refused): the
-// data of a frozen series built before the effect of a delete was
-// derived (25.7, generator 0.40) says nothing, and then nothing is expected.
+// That is what the data says (the reservation's subnet: OnDelete refused).
+// The data of a frozen series built before the effect of a delete was
+// derived (25.7, generator 0.40) says nothing; then the client reports
+// what the firewall did: no error and the subnet gone (25.7 deletes it), or
+// a refusal and the subnet still there.
 func TestDeleteRefusedCore(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()
@@ -32,9 +34,6 @@ func TestDeleteRefusedCore(t *testing.T) {
 	reservations, err := c.Entries("kea/dhcpv4#reservations.reservation")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if !refusesDelete(reservations.Info(), "subnet") {
-		t.Skip("the data of this release does not say that deleting a subnet in use is refused")
 	}
 	s, err := subnets.Add(ctx, opnsense.Values{"subnet": "192.0.2.0/24", "description": "refused subnet"})
 	if err != nil {
@@ -49,6 +48,19 @@ func TestDeleteRefusedCore(t *testing.T) {
 	before := len(c.Pending())
 	err = subnets.Delete(ctx, s)
 	var refused *opnsense.ErrDeleteRefused
+	if !refusesDelete(reservations.Info(), "subnet") {
+		_, gerr := subnets.Get(ctx, s)
+		switch {
+		case err == nil && !errors.Is(gerr, opnsense.ErrNotFound):
+			t.Errorf("the data says nothing about the deletion; Delete reported success, but the subnet reads back: %v", gerr)
+		case errors.As(err, &refused) && gerr != nil:
+			t.Errorf("the data says nothing about the deletion; Delete reported a refusal, but the subnet is gone: %v", gerr)
+		case err != nil && !errors.As(err, &refused):
+			t.Errorf("the data says nothing about the deletion; Delete: %v", err)
+		}
+		t.Logf("the data says nothing about deleting a subnet in use; the firewall answered %v", err)
+		return
+	}
 	if !errors.As(err, &refused) || errors.Is(err, opnsense.ErrOutcomeUnknown) {
 		t.Fatalf("delete of a subnet in use: %v, want ErrDeleteRefused", err)
 	}

@@ -82,9 +82,12 @@ func TestRelationFilters(t *testing.T) {
 							continue
 						}
 						decided++
+						if why := excluding(rel, stored(row.Values)); pass == (why != "") {
+							t.Errorf("%s %s: Admits says %v, the filters one by one (Match) say %q", res, row.ID, pass, why)
+						}
 						switch {
 						case offered[row.ID] && !pass:
-							t.Errorf("%s %s: the firewall offers %s %s, which the filters %s exclude", in.ID, name, res, row.ID, filtersOf(rel))
+							t.Errorf("%s %s: the firewall offers %s %s, which the filter %s excludes", in.ID, name, res, row.ID, excluding(rel, stored(row.Values)))
 						case pass && !offered[row.ID] && !isUUID(row.ID):
 							undecided[res+": an entry the model computes (no UUID), offered from the related model's cache"]++
 						case pass && !offered[row.ID]:
@@ -148,12 +151,20 @@ func stored(v opnsense.Values) map[string]string {
 	return out
 }
 
-func filtersOf(r opnsense.Relation) string {
-	s := make([]string, len(r.Filters))
-	for i, f := range r.Filters {
-		s[i] = f.Field + " " + f.PHP
+// excluding: the first filter of r that Go decides and the row fails, as
+// "field /php/ (value)", with RelationFilter.Match one by one; "" when
+// none does.
+func excluding(r opnsense.Relation, row map[string]string) string {
+	for _, f := range r.Filters {
+		v, ok := row[f.Field]
+		if !ok {
+			v = "0"
+		}
+		if m, known := f.Match(v); known && !m {
+			return fmt.Sprintf("%s %s (%q)", f.Field, f.PHP, v)
+		}
 	}
-	return strings.Join(s, ", ")
+	return ""
 }
 
 // isUUID: id is an entry's UUID (8-4-4-4-12 hexadecimal digits).
