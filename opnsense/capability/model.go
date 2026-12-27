@@ -1088,9 +1088,11 @@ func (f Filter) Match(value string, falsePasses bool) (match, known bool) {
 
 // Admits reports whether an entry with the stored values row passes every
 // filter; a field the row lacks reads as "0" (the interface fields read a
-// missing element so). known is false when a filter that decides has no
-// Go form.
+// missing element so). A filter Go decides that excludes the entry decides
+// it, whatever the others are; otherwise known is false when a filter has
+// no Go form.
 func Admits(filters []Filter, falsePasses bool, row map[string]string) (match, known bool) {
+	known = true
 	for _, f := range filters {
 		v, ok := row[f.Field]
 		if !ok {
@@ -1098,13 +1100,14 @@ func Admits(filters []Filter, falsePasses bool, row map[string]string) (match, k
 		}
 		m, k := f.Match(v, falsePasses)
 		if !k {
-			return false, false
+			known = false
+			continue
 		}
 		if !m {
 			return false, true
 		}
 	}
-	return true, true
+	return known, known
 }
 
 // Admits: Admits with the relation's filters.

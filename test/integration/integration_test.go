@@ -29,6 +29,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/url"
 	"os"
@@ -37,6 +38,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -948,7 +950,7 @@ func sampled(sample map[string]any, v *opnsense.ErrValidation) opnsense.Values {
 // offered: for each rejected field, an option this firewall offers for it
 // (OfferedOptions): the field's default when offered, else the first; nil
 // when one of them offers nothing (not an option field, or no object of
-// that kind exists here).
+// that kind exists here). Never the connection (connection).
 func offered(ctx context.Context, t *testing.T, r interface {
 	OfferedOptions(context.Context, string) ([]opnsense.Option, error)
 	Fields() map[string]*capability.Field
@@ -956,6 +958,7 @@ func offered(ctx context.Context, t *testing.T, r interface {
 	out := opnsense.Values{}
 	for name := range v.Fields {
 		opts, err := r.OfferedOptions(ctx, name)
+		opts = slices.DeleteFunc(opts, func(o opnsense.Option) bool { return connection(t)[o.Value] })
 		if err != nil || len(opts) == 0 {
 			t.Logf("%s: nothing offered (%v)", name, err)
 			return nil
@@ -1268,3 +1271,37 @@ func hasReference(sample map[string]any) bool {
 	}
 	return false
 }
+
+// connection: the values a test never picks: the LAN assignment the test
+// reaches the firewall through, as the contract test never names it
+// (opnsense-api-spec verify, withoutConnection), and every device that
+// has an assignment. Applied, a captive portal zone on the LAN or a second
+// assignment on its device cuts the test off; on the WAN's device, the
+// package proxy. Read once per run; fails when the LAN's device cannot be
+// found.
+func connection(t *testing.T) map[string]bool {
+	t.Helper()
+	connOnce.Do(func() {
+		connVals = map[string]bool{"lan": true}
+		code, v := newRaw(t).do("GET", "/api/diagnostics/interface/getInterfaceNames", nil, false)
+		names, _ := v.(map[string]any)
+		lan := false
+		for dev, name := range names {
+			connVals[dev] = true
+			lan = lan || name == "LAN"
+		}
+		if !lan {
+			connErr = fmt.Errorf("the device of the LAN is not among the interface names (HTTP %d): %v", code, v)
+		}
+	})
+	if connErr != nil {
+		t.Fatal(connErr)
+	}
+	return connVals
+}
+
+var (
+	connOnce sync.Once
+	connVals map[string]bool
+	connErr  error
+)

@@ -71,11 +71,11 @@ func stagedData(t *testing.T, unknown bool) *capability.Set {
 func stagedFake(t *testing.T) *fakeFirewall {
 	f := newFake(t)
 	f.raw = map[string]string{
-		"GET /api/interfaces/assignment/getItem/opt1": `{"interface":{"descr":"dmz","if":{"vtnet2":{"value":"vtnet2","selected":1}},"enable":"1"}}`,
+		"GET /api/interfaces/assignment/getItem/opt1":                                 `{"interface":{"descr":"dmz","if":{"vtnet2":{"value":"vtnet2","selected":1}},"enable":"1"}}`,
 		"GET /api/interfaces/assignment/getItem/00000000-0000-0000-0000-000000000000": `[]`,
-		"GET /api/interfaces/assignment/getItem/opt9": `[]`,
-		"GET /api/monit/settings/getService": `{"service":{"name":"","interface":{"":{"value":"none","selected":1},"lan":{"value":"LAN","selected":0},"wan":{"value":"WAN","selected":0}}}}`,
-		"POST /api/monit/settings/addService": `{"result":"failed","validations":{"service.interface":"Option [opt1] not in list."}}`,
+		"GET /api/interfaces/assignment/getItem/opt9":                                 `[]`,
+		"GET /api/monit/settings/getService":                                          `{"service":{"name":"","interface":{"":{"value":"none","selected":1},"lan":{"value":"LAN","selected":0},"wan":{"value":"WAN","selected":0}}}}`,
+		"POST /api/monit/settings/addService":                                         `{"result":"failed","validations":{"service.interface":"Option [opt1] not in list."}}`,
 	}
 	return f
 }
@@ -166,6 +166,15 @@ func TestRelationAdmits(t *testing.T) {
 		if match != c.match || ok != c.ok {
 			t.Errorf("%+v %v: %v %v, want %v %v", c.f, c.row, match, ok, c.match, c.ok)
 		}
+	}
+	// a filter Go decides that excludes decides, whatever the others are; one
+	// without a Go form leaves an entry the others admit undecided
+	opaque := RelationFilter{Field: "x", PHP: "/a(?!b)/"}
+	if m, ok := (Relation{Filters: []RelationFilter{opaque, enabled}}).Admits(map[string]string{"x": "ac", "enable": "0"}); m || !ok {
+		t.Errorf("excluded behind an opaque filter: %v %v, want false true", m, ok)
+	}
+	if m, ok := (Relation{Filters: []RelationFilter{opaque, enabled}}).Admits(map[string]string{"x": "ac", "enable": "1"}); m || ok {
+		t.Errorf("admitted by all but an opaque filter: %v %v, want false false", m, ok)
 	}
 }
 

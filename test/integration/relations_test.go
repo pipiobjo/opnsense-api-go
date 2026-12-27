@@ -7,7 +7,10 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -16,19 +19,33 @@ import (
 )
 
 // TestRelationFilters: the filters the data publishes for a relation
-// (FieldInfo.Relations, RelationFilter.Match) agree with what the firewall
-// offers: every entry it offers passes each filter Go can decide, and when
-// Go can decide all of them, every entry that passes is offered. The
-// entries are those of the resources that serve the related list, as Rows
-// returns them; Firewall aliases exist on every firewall (bogons,
-// sshlockout and the like), so the check always has entries to decide.
+// (FieldInfo.Relations, Relation.Admits) agree with what the firewall
+// offers for a field that takes only offered keys (FieldInfo.OfferedOnly;
+// a text field that names aliases offers nothing): no entry Admits
+// excludes is offered, and every entry it admits is offered. The entries
+// are those of the resources that serve the related list, as Rows returns
+// them; Firewall aliases exist on every firewall (bogons, sshlockout and
+// the like), so the check always has entries to decide. Not decided, and
+// counted in the log: an entry whose filters Go cannot evaluate, a list
+// whose answer is not the configuration the offering field reads
+// (Info.Staged: the assignments answer type6 where the configuration
+// keeps the legacy ipaddrv6), a resource without a search, and an
+// admitted entry the model computes instead of storing it (no UUID: the
+// network alias of an interface) that is not offered: a field offers the
+// entries of another model from that model's cache file
+// (BaseModel::getCachedData), renewed when that model is saved or the
+// filter reloaded, not when an interface is added.
 func TestRelationFilters(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()
-	decided := 0
+	infos := map[string]opnsense.Info{}
+	for _, in := range c.Resources() {
+		infos[in.ID] = in
+	}
+	decided, undecided := 0, map[string]int{}
 	for _, in := range c.Resources() {
 		for name, fi := range in.Fields {
-			if !slices.ContainsFunc(fi.Relations, func(r opnsense.Relation) bool { return len(r.Filters) > 0 }) {
+			if !fi.OfferedOnly || !slices.ContainsFunc(fi.Relations, func(r opnsense.Relation) bool { return len(r.Filters) > 0 }) {
 				continue
 			}
 			offered, err := offeredKeys(ctx, c, in, name)
@@ -45,18 +62,32 @@ func TestRelationFilters(t *testing.T) {
 					if err != nil {
 						continue // the serving plugin is not on this firewall
 					}
+					if infos[res].Staged != nil {
+						undecided[res+": its answer is not the stored configuration"]++
+						continue
+					}
 					rows, err := e.Rows(ctx)
+					if no := (*opnsense.ErrNoOperation)(nil); errors.As(err, &no) {
+						undecided[res+": no search"]++
+						continue
+					}
 					if err != nil {
 						t.Errorf("%s: rows: %v", res, err)
 						continue
 					}
 					for _, row := range rows {
-						pass, all, why := passes(rel.Filters, row.Values)
+						pass, known := rel.Admits(stored(row.Values))
+						if !known {
+							undecided[res+": a filter without a Go form"]++
+							continue
+						}
 						decided++
 						switch {
 						case offered[row.ID] && !pass:
-							t.Errorf("%s %s: the firewall offers %s %s, which the filter %s excludes", in.ID, name, res, row.ID, why)
-						case all && pass && !offered[row.ID]:
+							t.Errorf("%s %s: the firewall offers %s %s, which the filters %s exclude", in.ID, name, res, row.ID, filtersOf(rel))
+						case pass && !offered[row.ID] && !isUUID(row.ID):
+							undecided[res+": an entry the model computes (no UUID), offered from the related model's cache"]++
+						case pass && !offered[row.ID]:
 							t.Errorf("%s %s: %s %s passes every filter but is not offered", in.ID, name, res, row.ID)
 						}
 					}
@@ -66,6 +97,9 @@ func TestRelationFilters(t *testing.T) {
 	}
 	if decided == 0 {
 		t.Fatal("no related entry was checked against a filter: the test checks nothing")
+	}
+	for _, why := range slices.Sorted(maps.Keys(undecided)) {
+		t.Logf("not decided: %s (%d entries)", why, undecided[why])
 	}
 	t.Logf("%d related entries checked against the filters of their relation", decided)
 }
@@ -93,39 +127,36 @@ func offeredKeys(ctx context.Context, c *opnsense.Client, in opnsense.Info, name
 	return out, err
 }
 
-// passes: whether an entry passes each filter Go can decide (a field the
-// row lacks counts as empty, as PHP reads a missing node), whether Go
-// could decide all of them, and the first that excludes it.
-func passes(filters []opnsense.RelationFilter, v opnsense.Values) (pass, all bool, why string) {
-	pass, all = true, true
-	for _, f := range filters {
-		m, known := f.Match(wire(v[f.Field]))
-		if !known {
-			all = false
-			continue
-		}
-		if !m && pass {
-			pass, why = false, f.Field+" "+f.PHP
+// stored: the decoded values of a row as the firewall stores them, which a
+// filter matches: lists joined by commas, booleans as 1 and 0.
+func stored(v opnsense.Values) map[string]string {
+	out := make(map[string]string, len(v))
+	for k, x := range v {
+		switch x := x.(type) {
+		case nil:
+			out[k] = ""
+		case string:
+			out[k] = x
+		case []string:
+			out[k] = strings.Join(x, ",")
+		case bool:
+			out[k] = map[bool]string{true: "1", false: "0"}[x]
+		default:
+			out[k] = fmt.Sprint(x)
 		}
 	}
-	return pass, all, why
+	return out
 }
 
-// wire is a decoded value as the firewall stores it, which a filter
-// matches: lists joined by commas, booleans as 1 and 0.
-func wire(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return x
-	case []string:
-		return strings.Join(x, ",")
-	case bool:
-		if x {
-			return "1"
-		}
-		return "0"
+func filtersOf(r opnsense.Relation) string {
+	s := make([]string, len(r.Filters))
+	for i, f := range r.Filters {
+		s[i] = f.Field + " " + f.PHP
 	}
-	return fmt.Sprint(v)
+	return strings.Join(s, ", ")
 }
+
+// isUUID: id is an entry's UUID (8-4-4-4-12 hexadecimal digits).
+func isUUID(id string) bool { return uuidRe.MatchString(id) }
+
+var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)

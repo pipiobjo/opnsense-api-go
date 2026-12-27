@@ -19,6 +19,9 @@ import (
 // deletion), so Delete reports ErrDeleteRefused naming the reservation,
 // the subnet stays and nothing is pending; once the reservation is gone
 // the subnet is deleted.
+// The data must say so (the reservation's subnet: OnDelete refused): the
+// data of a frozen series built before the effect of a delete was
+// derived (25.7, generator 0.40) says nothing, and then nothing is expected.
 func TestDeleteRefusedCore(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()
@@ -29,6 +32,9 @@ func TestDeleteRefusedCore(t *testing.T) {
 	reservations, err := c.Entries("kea/dhcpv4#reservations.reservation")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !refusesDelete(reservations.Info(), "subnet") {
+		t.Skip("the data of this release does not say that deleting a subnet in use is refused")
 	}
 	s, err := subnets.Add(ctx, opnsense.Values{"subnet": "192.0.2.0/24", "description": "refused subnet"})
 	if err != nil {
@@ -61,4 +67,15 @@ func TestDeleteRefusedCore(t *testing.T) {
 	if err := subnets.Delete(ctx, s); err != nil {
 		t.Errorf("delete once the reservation is gone: %v", err)
 	}
+}
+
+// refusesDelete: the data says that the firewall refuses to delete an
+// entry while field of an entry of in names it.
+func refusesDelete(in opnsense.Info, field string) bool {
+	for _, r := range in.Fields[field].Relations {
+		if r.OnDelete == opnsense.OnDeleteRefused {
+			return true
+		}
+	}
+	return false
 }
