@@ -871,8 +871,18 @@ func (f *Firewall) offered(fl *capability.Field) []string {
 				}
 			}
 			for _, id := range ids {
-				if e, _ := st.shown(id); passes(rel, e) {
+				e, _ := st.shown(id)
+				if !passes(rel, e) {
+					continue
+				}
+				// a relation with a key names the entry by that field (an
+				// assignment's device by the gif's gifif), with its prefix
+				// and suffix; an entry without the key is not offered
+				switch {
+				case rel.Key == "":
 					add(id)
+				case e[rel.Key] != "":
+					add(rel.Prefix + e[rel.Key] + rel.Suffix)
 				}
 			}
 		}
