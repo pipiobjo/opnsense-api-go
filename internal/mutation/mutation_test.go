@@ -31,6 +31,18 @@ type mutant struct {
 // no values in error texts, and what the client tells a consumer about
 // secrets and verification.
 var mutants = []mutant{
+	{"another service is activated whatever its condition", "opnsense/activate.go",
+		"\t\t\t} else if !ok {\n\t\t\t\tcontinue\n\t\t\t}\n", "\t\t\t} else if !ok {\n\t\t\t}\n",
+		"./opnsense/opnsensetest/", "^TestApplyOthers$"},
+	{"another service is never activated", "opnsense/activate.go",
+		"\t\tbase += \" \" + otherMark + o.Path\n", "\t\t_ = o\n",
+		"./opnsense/opnsensetest/", "^TestApplyOthers$"},
+	{"only the written resource's activations of other services run", "opnsense/activate.go",
+		"\tfor _, o := range b.c.othersOf(base) {\n", "\tfor _, o := range b.api.ApplyOthers {\n",
+		"./opnsense/opnsensetest/", "^TestApplyOthers$"},
+	{"an endpoint two activations share runs twice in one Apply", "opnsense/activate.go",
+		"\t\tif done[ep] {\n\t\t\tcontinue\n\t\t}\n", "\n",
+		"./opnsense/opnsensetest/", "^TestApplyOthers$"},
 	{"a member of a list of objects loses its relations", "opnsense/fields.go",
 		"fieldInfo(m, c.Rows.Fields[m], nil, related))", "fieldInfo(m, c.Rows.Fields[m], nil, nil))",
 		"./opnsense", "^TestMembersOfRows$"},

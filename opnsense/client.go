@@ -181,11 +181,12 @@ type Client struct {
 	owns map[string][]string // resource -> packages that define it
 
 	mu         sync.Mutex
-	pending    map[string]uint64        // apply endpoint -> generation of the last mutation
-	locks      map[string]chan struct{} // per model class, and per apply endpoint ("apply:<path>")
-	getDecides map[string]bool          // entry list -> its get answers an unknown ID with [] (bound.getDecides)
-	listed     map[string]listedIDs     // entry list -> IDs of its last search (bound.exists)
-	related    map[string][]string      // relation key -> resources (relatedResources)
+	pending    map[string]uint64                   // apply endpoint -> generation of the last mutation
+	locks      map[string]chan struct{}            // per model class, and per apply endpoint ("apply:<path>")
+	getDecides map[string]bool                     // entry list -> its get answers an unknown ID with [] (bound.getDecides)
+	listed     map[string]listedIDs                // entry list -> IDs of its last search (bound.exists)
+	related    map[string][]string                 // relation key -> resources (relatedResources)
+	others     map[string][]*capability.ApplyOther // activation (apply and further actions) -> activations of other services (othersOf)
 
 	pluginsUnknown bool // the key may not read the plugin list
 }
@@ -246,7 +247,7 @@ func New(ctx context.Context, cfg Config) (*Client, error) {
 		cfg.ExistsCacheTTL = DefaultExistsCacheTTL
 	}
 	c := &Client{cfg: cfg, t: t, data: data, owns: map[string][]string{},
-		pending: map[string]uint64{}, locks: map[string]chan struct{}{}, getDecides: map[string]bool{},
+		pending: map[string]uint64{}, locks: map[string]chan struct{}{}, getDecides: map[string]bool{}, others: map[string][]*capability.ApplyOther{},
 		listed: map[string]listedIDs{}, related: relatedResources(data)}
 	for pkg, d := range data.Docs {
 		for id := range d.Resources {

@@ -95,6 +95,20 @@ func checkPaths(id string, a *API) []error {
 			errs = append(errs, fmt.Errorf("further apply action %q is not /api/%s/<x>service/<command>", p, module))
 		}
 	}
+	if len(a.ApplyOthers) > 0 && a.Apply == "" {
+		errs = append(errs, fmt.Errorf("activations of other services without an apply endpoint"))
+	}
+	for _, o := range a.ApplyOthers {
+		if o == nil || actionRe.FindStringSubmatch(o.Path) == nil {
+			errs = append(errs, fmt.Errorf("activation of another service %v is not /api/<module>/<controller>/<action>", o))
+			continue
+		}
+		for _, w := range o.When {
+			if w == nil || w.Resource == "" || w.Field == "" {
+				errs = append(errs, fmt.Errorf("activation %s: a condition without resource or field", o.Path))
+			}
+		}
+	}
 	return errs
 }
 

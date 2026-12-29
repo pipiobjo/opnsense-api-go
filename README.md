@@ -313,7 +313,16 @@ anything else is refused before a request is built.
 resource unconditionally. Some resources need further service actions
 after it (`Info.ApplyMore`: Unbound's blocklists `dnsbl`, its settings
 `reconfigureGeneral`); every activation runs them in order, and a failing
-one is the `*ErrApply`. The pending list lives only in the process: after
+one is the `*ErrApply`. Some changes must also reach another service that
+collects them when it rebuilds (the data's `apply_others`): Unbound and
+dnsmasq register the names of Kea's reservations, the firewall adds the
+rules Kea and the DHCP relay ask for, and Kea's own reconfigure rebuilds
+neither. Every activation then calls that service's activation too, while
+its condition holds (Unbound runs and registers static mappings; read from
+its settings before each call). Resources that share an apply endpoint
+share these as well, so a write to Kea's reservations also reloads the
+filter that Kea's settings feed. One `Apply` calls each endpoint once;
+`Pending` shows these marked `+`. The pending list lives only in the process: after
 a failed apply, a new process (the next provider run) has nothing pending,
 so it must call `Entries.Apply` or `Settings.Apply` for the resources it
 manages to activate what an earlier run saved. When to apply in a provider:

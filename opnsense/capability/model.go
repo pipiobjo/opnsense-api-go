@@ -143,8 +143,13 @@ type API struct {
 	Apply     string `json:"apply,omitempty"`
 	// ApplyMore: further service actions that activate changes, called
 	// after Apply in this order (the data's ADR 0024)
-	ApplyMore  []string              `json:"apply_more,omitempty"`
-	Operations map[string]*Operation `json:"operations"`
+	ApplyMore []string `json:"apply_more,omitempty"`
+	// ApplyOthers: activations of other services that collect this
+	// resource's data through a plugin hook (Unbound registers the names of
+	// Kea's reservations), called after Apply and ApplyMore when every
+	// condition holds
+	ApplyOthers []*ApplyOther         `json:"apply_others,omitempty"`
+	Operations  map[string]*Operation `json:"operations"`
 	// NotStored: the form of a tool or an assistant (auth/priv, the setup
 	// assistant, diagnostics). OPNsense keeps it in memory only: a set
 	// changes no configuration, also when it answers "saved".
@@ -1113,4 +1118,20 @@ func Admits(filters []Filter, falsePasses bool, row map[string]string) (match, k
 // Admits: Admits with the relation's filters.
 func (r Relation) Admits(row map[string]string) (match, known bool) {
 	return Admits(r.Filters, r.FalsePasses, row)
+}
+
+// ApplyOther: after a write to the resource, Path activates the change in
+// another service when every condition holds (none: always). Because names
+// the plugin hook that ties them.
+type ApplyOther struct {
+	Path    string  `json:"path"`
+	When    []*When `json:"when,omitempty"`
+	Because string  `json:"because"`
+}
+
+// When: Field of the settings resource Resource has the value Equals.
+type When struct {
+	Resource string `json:"resource"`
+	Field    string `json:"field"`
+	Equals   string `json:"equals"`
 }

@@ -175,6 +175,18 @@
           "additionalProperties": {"$ref": "#/$defs/operation"}
         },
         "not_stored": {"type": "boolean", "description": "the form of a tool or an assistant, not a setting to manage: a set changes no configuration, also when it answers \"saved\"; it checks the values, and some start a run or create a job with them. The next get does not show them"},
+        "apply_others": {
+          "type": "array", "description": "activations of other services that collect this resource's data through a plugin hook (Unbound and dnsmasq register the names of Kea's reservations, the firewall adds the rules Kea and the DHCP relay ask for); call each after apply and apply_more when every condition holds: field of the settings resource has the value equals",
+          "items": {
+            "type": "object", "required": ["path", "because"], "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string", "pattern": "^/api/"},
+              "because": {"type": "string"},
+              "when": {"type": "array", "items": {"type": "object", "required": ["resource", "field", "equals"], "additionalProperties": false,
+                "properties": {"resource": {"type": "string"}, "field": {"type": "string"}, "equals": {"type": "string"}}}}
+            }
+          }
+        },
         "staged": {
           "type": "object", "required": ["add_stores", "set_stores"], "additionalProperties": false,
           "description": "writes to the entries wait for the apply endpoint before OPNsense uses them, except the fields add_stores (stored by an add) and set_stores (by a set): until the apply, other resources see a new entry with only add_stores, so a field whose options are filtered on another field of it does not offer it yet; unknown: the fields stored at once are not reviewed (both lists empty)",

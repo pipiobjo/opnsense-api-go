@@ -13,8 +13,9 @@ import (
 )
 
 // Pending lists the activations Apply would run: an apply endpoint, with
-// the further actions of its resource (Info.ApplyMore) after it, separated
-// by spaces.
+// the further actions of its resource (Info.ApplyMore) after it, then the
+// activations of other services marked "+" (run only when their conditions
+// hold), separated by spaces.
 func (c *Client) Pending() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -37,8 +38,9 @@ func (c *Client) Apply(ctx context.Context) error {
 		return &ErrReadOnly{Resource: "apply", Reason: readOnlyModeReason, Mode: true}
 	}
 	var errs []error
+	done := map[string]bool{} // an endpoint two activations share runs once
 	for _, p := range c.Pending() {
-		if err := c.applyEndpoint(ctx, p, false); err != nil {
+		if err := c.applyEndpoint(ctx, p, false, done); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -57,13 +59,27 @@ func activation(a *capability.API) string {
 	return strings.Join(append([]string{a.Apply}, a.ApplyMore...), " ")
 }
 
-func (b *bound) activation() string { return activation(b.api) }
+// activation of a bound resource: its apply endpoint and further actions,
+// then the activations of other services of every resource that shares
+// them (othersOf), marked "+".
+func (b *bound) activation() string {
+	base := activation(b.api)
+	if base == "" {
+		return ""
+	}
+	for _, o := range b.c.othersOf(base) {
+		base += " " + otherMark + o.Path
+	}
+	return base
+}
 
 // applyEndpoint runs one activation (activation): if it is pending, or
 // always with force; its endpoints in order, stopping at the first that
-// fails. A mutation that is saved while the call runs keeps it pending:
+// fails; an activation of another service only when its conditions hold.
+// An endpoint in done (nil: none) already ran in this Apply and is skipped;
+// the ones that run are added. A mutation that is saved while the call runs keeps it pending:
 // the generation is compared, not just cleared.
-func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error {
+func (c *Client) applyEndpoint(ctx context.Context, p string, force bool, done map[string]bool) error {
 	if c.cfg.ReadOnly {
 		return &ErrReadOnly{Resource: p, Reason: readOnlyModeReason, Mode: true}
 	}
@@ -83,12 +99,26 @@ func (c *Client) applyEndpoint(ctx context.Context, p string, force bool) error 
 	}
 	var idle error // the activation was done, the service does not run
 	for _, ep := range strings.Fields(p) {
+		ep, other := strings.CutPrefix(ep, otherMark)
+		if done[ep] {
+			continue
+		}
+		if other {
+			if ok, err := c.holds(ctx, ep); err != nil {
+				return errors.Join(idle, &ErrApply{Endpoint: ep, Err: err})
+			} else if !ok {
+				continue
+			}
+		}
 		err := c.activate(ctx, ep)
 		var stopped *ErrNotRunning
 		if errors.As(err, &stopped) {
 			idle = errors.Join(idle, err)
 		} else if err != nil {
 			return errors.Join(idle, err)
+		}
+		if done != nil {
+			done[ep] = true
 		}
 	}
 	c.mu.Lock()
@@ -120,7 +150,7 @@ func applyOK(resp map[string]any) bool {
 func (c *Client) finish(ctx context.Context, apply string, readBack error) error {
 	var applyErr error
 	if c.cfg.AutoApply && apply != "" {
-		applyErr = c.applyEndpoint(ctx, apply, false)
+		applyErr = c.applyEndpoint(ctx, apply, false, nil)
 	}
 	return errors.Join(readBack, applyErr)
 }

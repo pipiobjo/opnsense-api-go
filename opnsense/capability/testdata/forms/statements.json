@@ -4,6 +4,7 @@
   {"key":"api.wrapper","says":"key around the object in requests and answers","check":"shape","consumer":"wrap the object in it; absent: the object is the whole body"},
   {"key":"api.apply","says":"endpoint that makes stored changes effective","check":"activation","consumer":"call it after changes, and say when it fails"},
   {"key":"api.apply_more","says":"further activations, after apply","check":"activation","consumer":"call all of them, in this order"},
+  {"key":"api.apply_others","says":"activations of other services that collect the resource's data through a plugin hook, each when its conditions hold","check":"activation","consumer":"after apply and apply_more call each whose when holds (read the settings resource it names), once per apply, and say when one fails"},
   {"key":"api.not_stored","says":"the form of a tool; a set changes no configuration","check":"not-stored","consumer":"do not offer it as a setting"},
   {"key":"api.staged","says":"writes to the entries wait for the apply endpoint, except the fields add_stores and set_stores; other resources see a new entry with only add_stores until then","check":"staged","consumer":"apply before writing another resource that names a new entry, or say why the firewall does not offer it yet"},
   {"key":"api.model","says":"model class behind the resource","none":"names the source; used to lock and to relate, not a behaviour"},

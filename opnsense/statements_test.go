@@ -33,6 +33,7 @@ var duties = map[string]duty{
 	"api.wrapper":           {says: "wrap the object in it; absent: the object is the whole body", tests: "TestEntriesCycle TestFixedEntries"},
 	"api.apply":             {says: "call it after changes, and say when it fails", tests: "TestResourceApply TestApplyNeedsAnExplicitOK"},
 	"api.apply_more":        {says: "call all of them, in this order", tests: "TestResourceApply TestActivationWithItsOwnAnswer"},
+	"api.apply_others":      {says: "after apply and apply_more call each whose when holds (read the settings resource it names), once per apply, and say when one fails", tests: "TestApplyOthers"},
 	"api.not_stored":        {says: "do not offer it as a setting", tests: "TestNotStored"},
 	"api.operations":        {says: "refuse an operation that is missing", tests: "TestTypedErrors TestFixedEntries"},
 	"api.gaps":              {says: "read back and report a difference with the gap as its cause", tests: "TestReadBackCause"},

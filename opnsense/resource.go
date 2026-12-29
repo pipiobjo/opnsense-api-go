@@ -60,13 +60,13 @@ func (s *Settings) Fields() map[string]*capability.Field {
 // failed or never ran) must still be activatable. A resource without an
 // apply endpoint is active when saved; then nothing is sent.
 func (e *Entries) Apply(ctx context.Context) error {
-	return e.b.c.applyEndpoint(ctx, e.b.activation(), true)
+	return e.b.c.applyEndpoint(ctx, e.b.activation(), true, nil)
 }
 
 // Apply calls the apply endpoint of this resource unconditionally (see
 // Entries.Apply).
 func (s *Settings) Apply(ctx context.Context) error {
-	return s.b.c.applyEndpoint(ctx, s.b.activation(), true)
+	return s.b.c.applyEndpoint(ctx, s.b.activation(), true, nil)
 }
 
 // Entry IDs are usually UUIDs, but not always: interface assignments use
