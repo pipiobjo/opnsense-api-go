@@ -121,6 +121,7 @@ compared at all and are refused).
 | `Add` on a list whose answer holds a value that is shown only once (API keys) | `*ErrIssued`; nothing is sent. `AddIssued` returns the entry's ID and these values, also together with an error, because the entry exists then |
 | Something else has to be set first (ZeroTier deletes a network only while its service is on, a Kea subnet takes only an interface the general settings name) | `*ErrRequires` says what; nothing is sent, and the client changes no settings on its own |
 | A write to the form of a tool (`Info.NotStored`: diagnostics, the setup assistant) | `*ErrNotStored`; the firewall would answer "saved" and store nothing |
+| A write the firewall stores through its own code (`Info.CustomSave`: gap custom-save on the resource or its add or set; tor generates an empty control port password) | nothing fails; any field may read back changed after a write, so a consumer cannot know the stored values before it reads them (a provider plans the fields it does not send as known after apply) |
 | Key or secret wrong / privilege missing | `ErrUnauthorized` / `ErrForbidden`; credentials never appear in errors or logs. Only a missing firmware privilege lets `New` continue with the core alone; any other failure to read the plugin list fails `New` |
 
 Detection resolves each installed package to the data that describes it:

@@ -327,7 +327,8 @@ func TestReadBackCatchesWhatTheServerIgnored(t *testing.T) {
 // A read-back difference is always an error; the capability data only
 // explains it: Cause and Hint name custom-write (the field's type converts
 // values) or custom-save (the resource is stored through own code), and say
-// nothing when the data knows no reason.
+// nothing when the data knows no reason. Info.CustomSave says the same
+// before any write, from the resource or its write operation.
 func TestReadBackCause(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -342,6 +343,9 @@ func TestReadBackCause(t *testing.T) {
 		}, CauseCustomWrite, []string{"description: its field type converts values", "custom-write"}},
 		{"resource stored by own code", func(r *capability.Resource, frag string) {
 			r.APIFor(frag).Gaps = []string{"custom-save"}
+		}, CauseCustomSave, []string{"through its own code", "custom-save"}},
+		{"write operation stored by own code", func(r *capability.Resource, frag string) {
+			r.APIFor(frag).Operations["add"].Gaps = []string{"custom-save"}
 		}, CauseCustomSave, []string{"through its own code", "custom-save"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -358,6 +362,9 @@ func TestReadBackCause(t *testing.T) {
 				t.Fatal(err)
 			}
 			n, _ := cl.Entries(neighbors)
+			if got := n.Info().CustomSave; got != (c.cause == CauseCustomSave) {
+				t.Errorf("Info.CustomSave %v", got)
+			}
 			_, err = n.Add(ctx, Values{"address": "192.0.2.10", "description": "lost"})
 			var na *ErrNotApplied
 			if !errors.As(err, &na) || len(na.Diffs) != 1 {

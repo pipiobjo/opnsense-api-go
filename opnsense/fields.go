@@ -343,7 +343,13 @@ type Info struct {
 	// new entry where they filter on a field the apply stores (ErrNotActive);
 	// nil for most resources.
 	Staged *Staged
-	Fields map[string]FieldInfo
+	// CustomSave: the firewall stores a write through its own code (gap
+	// custom-save), which may change values that were not sent changed, or
+	// generate them (tor fills an empty control port password): after a
+	// write any field may read back differently, so a consumer cannot know
+	// the stored values before it reads them.
+	CustomSave bool
+	Fields     map[string]FieldInfo
 }
 
 // Staged: the fields a write of a staged resource stores at once, by an add
@@ -400,7 +406,8 @@ func (b *bound) info() Info {
 		SharedWith: slices.Clone(b.res.SharedWith), ReadOnly: b.readOnly, Apply: b.api.Apply,
 		ApplyMore: slices.Clone(b.api.ApplyMore), Updatable: b.api.Operations["set"] != nil, OutsideData: b.readOnly != "",
 		NotStored: b.api.NotStored, Addable: b.api.Operations["add"] != nil,
-		Fields: map[string]FieldInfo{}}
+		CustomSave: b.customSave(),
+		Fields:     map[string]FieldInfo{}}
 	if s := b.api.Staged; s != nil {
 		in.Staged = &Staged{AddStores: slices.Clone(s.AddStores), SetStores: slices.Clone(s.SetStores), Unknown: s.Unknown}
 	}
@@ -440,6 +447,12 @@ func (b *bound) info() Info {
 		in.Verified.Sample = b.sample(b.verified.Sample)
 	}
 	return in
+}
+
+// customSave: the resource, or one of its write operations, is stored
+// through own code (gap custom-save).
+func (b *bound) customSave() bool {
+	return b.api.CustomSave() || b.api.Operations["add"].HasGap(capability.GapCustomSave) || b.api.Operations["set"].HasGap(capability.GapCustomSave)
 }
 
 // overwritten: a write operation of the resource (add or set of an entry

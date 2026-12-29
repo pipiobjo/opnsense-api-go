@@ -65,7 +65,7 @@ func (b *bound) readBack(ctx context.Context, id string, sent map[string]string,
 			switch {
 			case f.CustomWrite():
 				d.Cause = CauseCustomWrite
-			case b.api.CustomSave():
+			case b.customSave():
 				d.Cause = CauseCustomSave
 			}
 			diffs = append(diffs, d)
