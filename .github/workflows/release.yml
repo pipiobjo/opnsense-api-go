@@ -60,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # the module version in the SBOM comes from the tag
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           cache_max_age_days: 1 # tools resolved anew daily: "latest" Go gets its patch releases
           minimum_release_age: 7d # only mise releases at least a week old
